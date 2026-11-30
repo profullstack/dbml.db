@@ -114,7 +114,7 @@ const JS = `<script>
       if (j.status === 'working') continue;
       if (j.status === 'answered') done('good', 'Done. Your answer is below, at the top of the list.');
       else done('bad', j.error || 'The answer did not come through. You were not charged.');
-      setTimeout(() => location.reload(), 1500);
+      setTimeout(() => { location.hash = 'q-' + id; location.reload(); }, 1500);
       return;
     }
   });
@@ -174,6 +174,7 @@ function shell(title, body, js) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>${h(title)} | dbml.db</title>
 <link rel="canonical" href="${h(SITE)}ask">
 <style>${CSS}</style>

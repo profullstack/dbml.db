@@ -48,6 +48,26 @@ MySQL/SQL Server, mixed naming styles and singular/plural table names, columns
 that look like keys with no ref, isolated tables, missing timestamps, unused
 enums and wide tables. `GET /api/v1/rules` is the list.
 
+## Ask (pay as you go)
+
+A person asks a database question in plain words at `/ask/<personal link>` and
+gets an answer grounded in the engine: the schema's summary, every review
+finding and exact SQL go into the prompt, and the checker's exact output is
+added to convert and review answers. 5 cents per answered question from a
+prepaid balance; failures are free. Top up $5/$10/$20 through CoinPay's
+hosted checkout (no subscriptions). Everything asked stays on the page,
+newest first. Models: c0mpute first through `@profullstack/ai-providers`,
+OpenAI/Anthropic fallback when keys are set.
+
+Operator (`ADMIN_KEY` from the vault):
+
+```sh
+DBML_ADMIN_KEY=... node bin/admin.js create "Name" --credit 1000   # prints the personal link
+node bin/admin.js list | credit <id> <cents> | link <id> | revoke <id> | costs | backup <file>
+```
+
+State is one SQLite file in `/data` (the c0mpute app state directory).
+
 ## Run it
 
 ```sh
