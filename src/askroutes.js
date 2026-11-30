@@ -3,6 +3,7 @@
  *
  *   GET  /ask/<token>        personal link: signs in (cookie) and shows the page
  *   GET  /ask                the page for a signed-in browser
+ *   POST /api/signup         {name?} -> {link}: a new account and personal link (self-serve)
  *   GET  /api/me             name, balance, price, history, last schema
  *   POST /api/ask            {question, schema} -> {id}; answered in the background
  *   GET  /api/ask/<id>       {status, answer, error, elapsed_ms}
@@ -17,7 +18,7 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { getCookie, setCookie } from 'hono/cookie';
 import { CoinPay, readWebhook, verifyWebhook } from '@profullstack/coinpay-onboard';
-import { checkAskInput, PRICE_CENTS, runAsk } from './ask.js';
+import { PRICE_CENTS, startAsk } from './ask.js';
 import { askPage, askSignedOut } from './askpage.js';
 import { SITE } from './pages.js';
 import {
@@ -73,6 +74,19 @@ function adminOk(c) {
 
 const link = (token) => `${SITE}ask/${token}`;
 
+/** New accounts per caller IP (first X-Forwarded-For hop) per hour. */
+const signups = new Map();
+function signupAllowed(c) {
+  const ip = (c.req.header('x-forwarded-for') || '').split(',')[0].trim() || 'local';
+  const now = Date.now();
+  const hits = (signups.get(ip) || []).filter((t) => now - t < 3600_000);
+  if (hits.length >= Number(process.env.SIGNUPS_PER_HOUR || 5)) return false;
+  hits.push(now);
+  signups.set(ip, hits);
+  if (signups.size > 10000) signups.clear();
+  return true;
+}
+
 export function mountAsk(app) {
   app.get('/ask', (c) => {
     const account = me(c);
@@ -86,6 +100,16 @@ export function mountAsk(app) {
     remember(c, token);
     c.header('cache-control', 'no-store');
     return renderFor(c, account);
+  });
+
+  app.post('/api/signup', async (c) => {
+    if (me(c)) return c.json({ error: 'You already have an account in this browser.', signed_in: true }, 409);
+    if (!signupAllowed(c)) return c.json({ error: 'Too many new accounts from here. Please try again in an hour.' }, 429);
+    const b = await c.req.json().catch(() => ({}));
+    const name = String(b?.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) || 'dbml.db user';
+    const { account, token } = createAccount(name, Math.max(0, Math.trunc(Number(process.env.SIGNUP_CREDIT_CENTS || 0))));
+    remember(c, token);
+    return c.json({ link: link(token), name: account.name, balance_cents: account.balance_cents, price_cents: PRICE_CENTS() }, 201);
   });
 
   app.get('/api/me', (c) => {
@@ -109,19 +133,9 @@ export function mountAsk(app) {
     } catch {
       return c.json({ error: 'Something went wrong sending the question. Please try again.' }, 400);
     }
-    const question = String(body?.question ?? '');
-    const schema = body?.schema == null ? '' : String(body.schema);
-    const bad = checkAskInput(question, schema);
-    if (bad) return c.json({ error: bad }, 400);
-    const price = PRICE_CENTS();
-    if (account.balance_cents < price) {
-      return c.json({ error: 'Your balance is too low to ask. Please add money below. You were not charged.' }, 402);
-    }
-    if (workingQuestion(account.id)) {
-      return c.json({ error: 'Still working on your last question. Please wait for it to finish.' }, 409);
-    }
-    const id = startQuestion(account.id, question.trim(), schema);
-    void runAsk(id, question, schema);
+    const r = startAsk(account, body?.question, body?.schema);
+    if (r.error) return c.json({ error: r.error }, r.status);
+    const { id } = r;
     return c.json({ id, status: 'working' }, 202);
   });
 

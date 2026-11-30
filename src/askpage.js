@@ -137,7 +137,7 @@ export function askPage({ account, questions, priceCents, notice = '', topups = 
   const body = `
 <div class="who" role="status">You are signed in as <strong>${h(account.name)}</strong>. Balance: <strong>${dollars(account.balance_cents)}</strong>. Each question costs ${priceWords(priceCents)}.${low ? ' <span class="low">Your balance is too low to ask. Add money below.</span>' : ''}</div>
 ${notice ? `<div class="status good" style="display:block">${h(notice)}</div>` : ''}
-<h1>Ask a database question</h1>
+<h1>Ask the DBA agent</h1>
 <form id="askform">
   <label for="question">1. Your question</label>
   <p class="hint">For example: "What is wrong with my schema?" or "Convert this to MySQL."</p>
@@ -155,17 +155,42 @@ ${topups ? `
 <h2>Add money</h2>
 <p class="hint">You pay on the CoinPay page, with crypto or PayPal. Your balance goes up when the payment arrives. Nothing renews by itself.</p>
 <div class="money"><button type="button" data-topup="5">Add $5</button><button type="button" data-topup="10">Add $10</button><button type="button" data-topup="20">Add $20</button></div>` : ''}
-<footer>Keep this page bookmarked: the link is your sign-in. If you lose it, ask Anthony for a new one. <a href="/">About dbml.db</a></footer>
+<footer>Keep this page bookmarked: the link is your sign-in and the only way back to your balance and answers. <a href="/">About dbml.db</a></footer>
 `;
   return shell(`Ask: ${account.name}`, body, JS);
 }
 
 export function askSignedOut() {
-  const body = `<h1>Ask a database question</h1>
-<p>To ask a question you need your personal link. It signs you in by itself, no password.</p>
-<p>If you do not have it, ask Anthony to send it to you, then bookmark that page.</p>
+  const body = `<h1>Ask the DBA agent</h1>
+<p>Ask anything about your database schema in plain words. The AI DBA agent answers from an exact check of your schema, so table names, findings and SQL are real, not guesses.</p>
+<p>You need a personal link: it signs you in by itself, no password. Get one here, then bookmark the page it opens.</p>
+<form id="signup">
+  <label for="name">Your name (optional)</label>
+  <textarea id="name" name="name" style="min-height:0;height:2.4em"></textarea>
+  <button id="signupbtn" class="ask" type="submit">Get my personal link</button>
+</form>
+<div id="status" class="status" aria-live="polite"></div>
+<p>Already have a link? Open it again and you are back.</p>
 <p><a href="/">About dbml.db</a></p>`;
-  return shell('Ask', body, '');
+  const js = `<script>
+(() => {
+  const f = document.getElementById('signup');
+  const st = document.getElementById('status');
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const b = document.getElementById('signupbtn'); b.disabled = true;
+    try {
+      const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ name: document.getElementById('name').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.link) { location.href = j.link; return; }
+      if (j.signed_in) { location.href = '/ask'; return; }
+      st.className = 'status bad'; st.textContent = j.error || 'That did not work. Please try again.';
+    } catch (e) { st.className = 'status bad'; st.textContent = 'Could not reach the service. Please try again.'; }
+    b.disabled = false;
+  });
+})();
+</script>`;
+  return shell('Ask', body, js);
 }
 
 function shell(title, body, js) {

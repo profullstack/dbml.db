@@ -72,6 +72,10 @@ button.primary{background:var(--acc);color:#0b0d0a;border-color:var(--acc);font-
 table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .sev-error{color:var(--err)}.sev-warning{color:var(--warn)}.sev-info{color:var(--info)}
 .tablewrap{overflow-x:auto}
+.dba{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
+.dba textarea{min-height:90px;font-family:inherit;font-size:16px}
+.dba .who{color:var(--mute);margin:6px 0}
+#dbaout{white-space:pre-wrap;min-height:0;max-height:none}
 .askbig{display:inline-block;margin:14px 0 4px;padding:18px 28px;font-size:24px;font-weight:800;background:var(--acc);color:#0b0d0a;border-radius:14px;text-decoration:none}
 `;
 
@@ -180,16 +184,87 @@ const PLAYGROUND_JS = `<script>
     }
     call('/api/v1/' + op, { dbml: src() });
   }));
+
+  // ------------------------------------------------ DBA agent (paid Ask) --
+  const who = $('#dbawho'), dout = $('#dbaout'), askb = $('#dbaask'), signb = $('#dbasignup');
+  const money = (c) => '$' + (Math.max(0, c) / 100).toFixed(2);
+  const topups = document.querySelectorAll('[data-dbatopup]');
+  let acct = null;
+  const show = (el, on) => { el.hidden = !on; };
+  const render = () => {
+    if (!acct) {
+      who.textContent = 'You need a personal link to ask: it is your sign-in, no password. Bookmark it.';
+      show(signb, true); topups.forEach((b) => show(b, false)); show($('#dbahistory'), false);
+      return;
+    }
+    const low = acct.balance_cents < acct.price_cents;
+    who.textContent = 'Signed in as ' + acct.name + '. Balance ' + money(acct.balance_cents) + '. ' + money(acct.price_cents) + ' per answer.' + (low ? ' Add money to ask.' : '');
+    show(signb, false); topups.forEach((b) => show(b, low)); show($('#dbahistory'), true);
+  };
+  const load = async () => {
+    try { const r = await fetch('/api/me', { credentials: 'same-origin' }); acct = r.ok ? await r.json() : null; } catch (e) { acct = null; }
+    render();
+  };
+  const say = (t) => { show(dout, true); dout.textContent = t; };
+  $('#todba').addEventListener('click', () => { $('#dba').scrollIntoView({ behavior: 'smooth' }); $('#dbaq').focus(); });
+  signb.addEventListener('click', async () => {
+    signb.disabled = true;
+    try {
+      const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: '{}' });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) say('Your personal link (bookmark it, it is your sign-in):\\n' + j.link + '\\n\\nAdd money below, then ask.');
+      else say(j.error || 'That did not work. Please try again.');
+    } catch (e) { say('Could not reach the service.'); }
+    signb.disabled = false; load();
+  });
+  topups.forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/topup', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ amount: Number(b.dataset.dbatopup) }) });
+      const j = await r.json();
+      if (r.ok && j.url) { location.href = j.url; return; }
+      say(j.error || 'The payment page did not open.');
+    } catch (e) { say('The payment page did not open.'); }
+    b.disabled = false;
+  }));
+  askb.addEventListener('click', async () => {
+    const question = $('#dbaq').value.trim();
+    if (!question) { $('#dbaq').focus(); return; }
+    if (!acct) { say('Get a personal link first (button above).'); return; }
+    askb.disabled = true;
+    const t0 = Date.now();
+    const tick = () => say('The DBA agent is working on it (up to 2 minutes). ' + Math.round((Date.now() - t0) / 1000) + ' s');
+    tick(); const timer = setInterval(tick, 1000);
+    const end = (t) => { clearInterval(timer); say(t); askb.disabled = false; load(); };
+    try {
+      const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ question, schema: src() }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return end(j.error || 'Something went wrong. You were not charged.');
+      for (;;) {
+        await new Promise((res) => setTimeout(res, 2500));
+        let s;
+        try { s = await (await fetch('/api/ask/' + j.id, { credentials: 'same-origin' })).json(); } catch (e) { continue; }
+        if (s.status === 'working') continue;
+        return end(s.status === 'answered' ? s.answer : (s.error || 'No answer this time. You were not charged.') + (s.answer ? '\\n\\n' + s.answer : ''));
+      }
+    } catch (e) { end('Could not reach the service. You were not charged.'); }
+  });
+  load();
 })();
 </script>`;
+
+const priceText = () => {
+  const c = Number(process.env.ASK_PRICE_CENTS || 5);
+  return c < 100 ? `${c} cents` : `$${(c / 100).toFixed(2)}`;
+};
 
 export async function homePage() {
   const body = `
 <h1>DBML for AI agents</h1>
 <p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
 
-<p><a class="askbig" href="/ask">Ask a question about your schema</a></p>
-<p class="lede">Ask in plain words and get an answer checked against your actual schema. Pay as you go: 5 cents a question, with a personal link and a prepaid balance.</p>
+<p><a class="askbig" href="#dba">Ask the DBA agent</a></p>
+<p class="lede">A DBA as a service: an AI agent that answers database questions in plain words, grounded in an exact check of your schema (the same review engine as the API), so table names, findings and SQL are real. Pay as you go: ${h(priceText())} a question from a prepaid balance, no subscription. Agents can ask it too, over the API and MCP.</p>
 
 <div class="cards">
   <div class="card"><h3>Validate + parse</h3><p>Syntax and semantic errors with line/column, or a JSON model of every table, column, index, ref and enum.</p></div>
@@ -211,10 +286,26 @@ export async function homePage() {
       <select id="dialect" aria-label="SQL dialect">${SQL_EXPORT_DIALECTS.map((d) => `<option>${d}</option>`).join('')}</select>
       <button data-do="to-sql">DBML &rarr; SQL</button>
       <button data-do="from-sql">SQL &rarr; DBML</button>
+      <button class="primary" type="button" id="todba">Ask the DBA agent</button>
     </div>
   </div>
   <pre id="out" class="out" aria-live="polite">Press Review.</pre>
 </div>
+
+<section class="dba" id="dba">
+<h2 style="margin-top:0">Ask the DBA agent</h2>
+<p>Ask about the schema in the playground above: what is wrong with it, how to index it, how to migrate it, the SQL for your database. ${h(priceText())} per answer; a failed answer is free.</p>
+<p class="who" id="dbawho">Checking your account...</p>
+<textarea id="dbaq" aria-label="Your question for the DBA agent" placeholder="e.g. What would you change before this goes to production on PostgreSQL?"></textarea>
+<div class="bar">
+  <button class="primary" type="button" id="dbaask">Ask</button>
+  <button type="button" id="dbasignup" hidden>Get a personal link</button>
+  <button type="button" data-dbatopup="5" hidden>Add $5</button>
+  <button type="button" data-dbatopup="10" hidden>Add $10</button>
+  <a href="/ask" id="dbahistory" hidden>All my questions and answers</a>
+</div>
+<pre id="dbaout" class="out" aria-live="polite" hidden></pre>
+</section>
 
 <h2>Connect an agent</h2>
 <pre>{
@@ -253,8 +344,16 @@ ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
 <p>An invalid schema answers <code>422</code> with <code>errors: [{message, line, column, end_line, end_column, code}]</code>. A bad request (missing field, unknown dialect) answers <code>400</code>.</p>
 <pre>curl -s ${h(SITE)}api/v1/dbml-to-sql?dialect=mysql --data-binary @schema.dbml -H 'content-type: text/plain'</pre>
 
+<h2 id="dba">DBA agent (paid)</h2>
+<p>A plain-words answer to a database question, written by an AI model that is handed the engine's exact summary, findings and SQL first. ${h(priceText())} per answer from a prepaid balance; failures are free. Get a personal token at <a href="/ask">/ask</a> (the part of the link after <code>/ask/</code>), add money there, then:</p>
+<pre>curl -s ${h(SITE)}api/ask -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \\
+  -d '{"question":"What would you index?","schema":"Table users { id int [pk] }"}'      # {id}
+curl -s ${h(SITE)}api/ask/$ID -H "authorization: Bearer $TOKEN"                        # {status, answer}</pre>
+<p>Over MCP: send the same <code>Authorization: Bearer</code> header on the connection and call <code>ask_dba</code> (waits for the answer) or <code>ask_dba_result</code>.</p>
+<pre>claude mcp add --transport http dbml ${h(SITE)}mcp --header "Authorization: Bearer $TOKEN"</pre>
+
 <h2 id="mcp">MCP server</h2>
-<p>Streamable HTTP (stateless, JSON responses) at <code>${h(SITE)}mcp</code>. No key. Tools:</p>
+<p>Streamable HTTP (stateless, JSON responses) at <code>${h(SITE)}mcp</code>. No key, except for the paid <code>ask_dba</code> tools. Tools:</p>
 <ul>${TOOL_NAMES.map((t) => `<li><code>${t}</code></li>`).join('')}</ul>
 <pre>claude mcp add --transport http dbml ${h(SITE)}mcp</pre>
 <p>Over stdio (for clients without HTTP transport): <code>npx -y @profullstack/dbml mcp</code>. It proxies to this server.</p>

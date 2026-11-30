@@ -25,9 +25,11 @@ Table orders {
 
 let calls = 0;
 let mode = 'ok';
+let lastReq = null;
 setAi({
   async streamText(req) {
     calls++;
+    lastReq = req;
     if (mode === 'fail') throw new Error('no node');
     return { text: `<think>hmm</think>The orders.user_id column needs an index. (${req.user.includes('[unindexed_foreign_key]') ? 'grounded' : 'not grounded'})`, provider: 'c0mpute', model: 'qwen3:4b', usage: { inputTokens: 100, outputTokens: 20, estimated: true } };
   },
@@ -176,6 +178,8 @@ test('page detection matches the server rule', () => {
 test('home page has the Ask button and the from-sql guard', async () => {
   const html = await (await app.request('/')).text();
   assert.match(html, /href="\/ask"/);
+  assert.match(html, /id="dba"/);
+  assert.match(html, /id="todba"/);
   assert.match(html, /That's DBML\. Paste SQL/);
   assert.match(html, /Load an SQL example/);
 });
@@ -194,4 +198,63 @@ test('model reasoning is stripped; reasoning-only text is not an answer', async 
   assert.equal(stripThink('<think>x</think>Answer.'), 'Answer.');
   assert.equal(stripThink("Okay, let's tackle this question. The user wants"), '');
   assert.equal(stripThink('Your schema is missing a primary key.'), 'Your schema is missing a primary key.');
+});
+
+test('paid fallback only when the price covers 2x its worst-case cost', async () => {
+  const { paidAllowed, worstCaseMicroUsd } = await import('../src/ask.js');
+  // 5 cents = 50,000 micro-USD. gpt-5-mini worst case on a 9k-char prompt ~ 5.75k.
+  assert.deepEqual(paidAllowed({ priceCents: 5, promptChars: 9000 }), ['openai', 'anthropic']);
+  // 1 cent = 10,000: OpenAI (2 x ~5.75k) no longer fits, Haiku 5.5 (2 x ~1.55k) does.
+  assert.deepEqual(paidAllowed({ priceCents: 1, promptChars: 9000 }), ['anthropic']);
+  assert.deepEqual(paidAllowed({ priceCents: 0, promptChars: 9000 }), []);
+  // Paid spend already burned on this question counts against the margin.
+  const w = worstCaseMicroUsd('openai', 9000);
+  assert.equal(paidAllowed({ priceCents: 5, promptChars: 9000, spentMicroUsd: 25000 - w + 1 }).includes('openai'), false);
+  // A pricier model configured by env is guarded too.
+  process.env.AI_COST_ANTHROPIC_IN = '4';
+  process.env.AI_COST_ANTHROPIC_OUT = '20';
+  assert.deepEqual(paidAllowed({ priceCents: 5, promptChars: 9000 }), ['openai']);
+  delete process.env.AI_COST_ANTHROPIC_IN;
+  delete process.env.AI_COST_ANTHROPIC_OUT;
+});
+
+test('each model call carries the allowed provider list, c0mpute first', async () => {
+  await admin(`/admin/api/accounts/${accountId}/credit`, { cents: 10 });
+  const r = await askAndWait('What is wrong?', SCHEMA);
+  assert.equal(r.status, 'answered');
+  assert.deepEqual(lastReq.only, ['c0mpute', 'openai', 'anthropic']);
+});
+
+test('self-serve signup: a personal link, cookie, no free credit by default, rate limited', async () => {
+  const r = await app.request('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' }, body: '{"name":"Dana"}' });
+  assert.equal(r.status, 201);
+  const j = await r.json();
+  assert.match(j.link, /\/ask\/[A-Za-z0-9_-]{40,}$/);
+  assert.equal(j.balance_cents, 0);
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const me = await (await app.request('/api/me', { headers: { cookie } })).json();
+  assert.equal(me.name, 'Dana');
+  const ask = await app.request('/api/ask', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{"question":"hi"}' });
+  assert.equal(ask.status, 402);
+  for (let i = 0; i < 4; i++) await app.request('/api/signup', { method: 'POST', headers: { 'x-forwarded-for': '203.0.113.9' }, body: '{}' });
+  const limited = await app.request('/api/signup', { method: 'POST', headers: { 'x-forwarded-for': '203.0.113.9' }, body: '{}' });
+  assert.equal(limited.status, 429);
+});
+
+test('MCP ask_dba: needs a token, answers and charges with one', async () => {
+  const call = (args, auth) => app.request('/mcp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'ask_dba', arguments: args } }),
+  }).then((r) => r.json());
+  const anon = await call({ question: 'hi' });
+  assert.equal(anon.result.isError, true);
+  assert.match(anon.result.content[0].text, /Bearer/);
+  await admin(`/admin/api/accounts/${accountId}/credit`, { cents: 10 });
+  const before = getAccount(accountId).balance_cents;
+  const ok = await call({ question: 'What is wrong?', schema: SCHEMA, wait_seconds: 10 }, token);
+  const out = JSON.parse(ok.result.content[0].text);
+  assert.equal(out.status, 'answered');
+  assert.match(out.answer, /orders\.user_id/);
+  assert.equal(getAccount(accountId).balance_cents, before - 5);
 });

@@ -192,6 +192,12 @@ export function llmsTxt() {
 Invalid DBML answers 422 with errors carrying line and column (validate answers 200 with valid:false).
 Inputs up to ${MAX_INPUT_BYTES / 1024} KiB. ${process.env.RATE_LIMIT_PER_MIN || 60} requests/minute per caller.
 
+## DBA agent (paid, pay as you go)
+A plain-words answer to a database question, grounded in the engine's exact findings and SQL. ${process.env.ASK_PRICE_CENTS || 5} cents per answer from a prepaid balance; failures are free.
+Token: get a personal link at ${SITE}ask (token = the part after /ask/), top up there. Send "Authorization: Bearer <token>".
+- POST /api/ask {question, schema?} -> 202 {id}; GET /api/ask/<id> -> {status: working|answered|failed, answer, error}
+- MCP: ask_dba {question, schema?, wait_seconds?}, ask_dba_result {id} (same Bearer header on /mcp)
+
 ## Review rules
 ${RULES.map((r) => `- ${r.id} (${r.severity}): ${r.description}`).join('\n')}
 
