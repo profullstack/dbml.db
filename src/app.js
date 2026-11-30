@@ -10,6 +10,8 @@ import { SYNTAX } from './syntax.js';
 import { docsPage, homePage, SITE } from './pages.js';
 import { VERSION } from './version.js';
 import { createPaywall } from './pay.js';
+import { mountAsk } from './askroutes.js';
+import { openStore } from './store.js';
 
 export const app = new Hono();
 
@@ -35,6 +37,7 @@ app.use(
       { path: '/health', open: true },
       { path: '/robots.txt', open: true },
       { path: '/llms.txt', open: true },
+      { path: '/hooks/', open: true },
     ],
   }),
 );
@@ -52,6 +55,10 @@ app.use('*', async (c, next) => {
 });
 app.options('/api/*', (c) => c.body(null, 204));
 app.options('/mcp', (c) => c.body(null, 204));
+
+// Ask (pay as you go answers), top-ups, operator API. Before the /api/* 404.
+openStore();
+mountAsk(app);
 
 /** Read the input from JSON ({dbml}/{sql}/{input}) or a raw text body. */
 async function readInput(c, field) {
@@ -140,9 +147,6 @@ app.all('/mcp', async (c) => {
 // The day-pass sales page and x402 settle endpoint (only with the paid tier on).
 app.all('/crawl', async (c) => (gateway && (await gateway.handle(c.req.raw))) || c.text('not found', 404));
 
-// CoinPay business webhook. Day passes settle synchronously over x402 or the
-// gateway checkout return page, so events are only acknowledged here.
-app.post('/hooks/coinpay', (c) => c.body(null, 204));
 
 app.get('/health', (c) => c.json({ ok: true, version: VERSION }));
 app.get('/', async (c) => c.html(await homePage()));

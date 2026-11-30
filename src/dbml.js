@@ -217,8 +217,12 @@ export function summarize(dbml) {
   };
 }
 
+/** Relations come as '1', '*', and optional forms like '0..1', '0..*'. */
+const isMany = (rel) => String(rel).includes('*');
+const cardinality = (r) => `${isMany(r.from.relation) ? '*' : '1'}-${isMany(r.to.relation) ? '*' : '1'}`;
+
 function relSymbol(r) {
-  return { '*-1': '>', '1-*': '<', '1-1': '-', '*-*': '<>' }[r.kind] || '-';
+  return { '*-1': '>', '1-*': '<', '1-1': '-', '*-*': '<>' }[cardinality(r)] || '-';
 }
 
 function primaryKey(t) {
@@ -230,7 +234,7 @@ function primaryKey(t) {
 
 /** [foreign-key side, referenced side] of a ref. The "*" end holds the key; 1-1 uses the first endpoint. */
 function fkSide(r) {
-  if (r.from.relation === '1' && r.to.relation === '*') return [r.to, r.from];
+  if (!isMany(r.from.relation) && isMany(r.to.relation)) return [r.to, r.from];
   return [r.from, r.to];
 }
 
@@ -245,6 +249,10 @@ export function toSql(dbml, dialect = 'postgres') {
   }
 }
 
+/** True when text starts like DBML (after // comments), not SQL. */
+export const looksLikeDbml = (text) => /^\s*(\/\/[^\n]*\n\s*)*(Project|Table|Enum|Ref|TableGroup)\b/i.test(String(text || '')) && !/^\s*(\/\/[^\n]*\n\s*)*create\s/i.test(String(text || ''));
+export const DBML_NOT_SQL_HINT = 'input looks like DBML, not SQL; use /api/v1/dbml-to-sql';
+
 /** SQL DDL (or schema.rb / JSON) -> DBML. */
 export function fromSql(sql, dialect = 'postgres') {
   const d = normalizeDialect(dialect, SQL_IMPORT_DIALECTS);
@@ -252,7 +260,9 @@ export function fromSql(sql, dialect = 'postgres') {
   try {
     return { ok: true, dialect: d, dbml: importer.import(sql, d), errors: [] };
   } catch (err) {
-    return { ok: false, dialect: d, dbml: null, errors: diagnostics(err) };
+    const out = { ok: false, dialect: d, dbml: null, errors: diagnostics(err) };
+    if (looksLikeDbml(sql)) out.hint = DBML_NOT_SQL_HINT;
+    return out;
   }
 }
 
@@ -412,7 +422,7 @@ export function review(dbml, { rules: only = null } = {}) {
   for (const r of m.refs) {
     touched.add(r.from.table);
     touched.add(r.to.table);
-    if (r.kind === '*-*') {
+    if (cardinality(r) === '*-*') {
       add('many_to_many_ref', `Ref ${r.from.table}.${r.from.columns.join(',')} <> ${r.to.table}.${r.to.columns.join(',')} is many-to-many; add a junction table.`, { table: r.from.table, line: r.line, col: r.column });
       continue;
     }

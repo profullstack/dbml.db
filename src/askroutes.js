@@ -1,0 +1,243 @@
+/**
+ * Routes for Ask (pay as you go AI answers), top-ups and the operator API.
+ *
+ *   GET  /ask/<token>        personal link: signs in (cookie) and shows the page
+ *   GET  /ask                the page for a signed-in browser
+ *   GET  /api/me             name, balance, price, history, last schema
+ *   POST /api/ask            {question, schema} -> {id}; answered in the background
+ *   GET  /api/ask/<id>       {status, answer, error, elapsed_ms}
+ *   POST /api/topup          {amount: 5|10|20} -> {url} CoinPay hosted checkout
+ *   GET  /topup/return       CoinPay sends the buyer back here
+ *   POST /hooks/coinpay      CoinPay webhook (signed): credits paid top-ups
+ *   /admin/api/*             operator API, Authorization: Bearer $ADMIN_KEY
+ *
+ * Auth for a person is the personal token: in the link, a cookie, or a Bearer
+ * header. Only its SHA-256 is stored.
+ */
+import { timingSafeEqual, createHash } from 'node:crypto';
+import { getCookie, setCookie } from 'hono/cookie';
+import { CoinPay, readWebhook, verifyWebhook } from '@profullstack/coinpay-onboard';
+import { checkAskInput, PRICE_CENTS, runAsk } from './ask.js';
+import { askPage, askSignedOut } from './askpage.js';
+import { SITE } from './pages.js';
+import {
+  accountByToken, costReport, createAccount, createTopup, creditTopup, getAccount, getQuestion, grantCredit,
+  backupBytes, history, listAccounts, pendingTopups, reissueToken, revokeToken, startQuestion, topupBySession, workingQuestion,
+} from './store.js';
+
+const COOKIE = 'dbml_ask';
+const TOPUP_AMOUNTS = [5, 10, 20];
+
+function tokenFrom(c) {
+  const auth = c.req.header('authorization') || '';
+  const m = /^Bearer\s+(\S+)$/i.exec(auth);
+  return m ? m[1] : getCookie(c, COOKIE) || null;
+}
+const me = (c) => accountByToken(tokenFrom(c));
+
+function remember(c, token) {
+  setCookie(c, COOKIE, token, { path: '/', httpOnly: true, secure: SITE.startsWith('https:'), sameSite: 'Lax', maxAge: 400 * 86400 });
+}
+
+const coinpayReady = () => !!(process.env.COINPAY_API_KEY && process.env.COINPAY_WEBHOOK_SECRET);
+const coinpay = () => new CoinPay({
+  token: process.env.COINPAY_API_KEY,
+  base: (process.env.COINPAY_API_URL || 'https://coinpayportal.com').replace(/\/api\/?$/, '').replace(/\/$/, ''),
+});
+
+const sessionPaid = (s) => !!s && (!!s.paidAt || /^(paid|complete|completed|succeeded|confirmed)$/i.test(String(s.status || '')));
+
+/** Look at a pending top-up's session and credit it if it is paid (webhook backup). */
+async function settleIfPaid(sessionId) {
+  try {
+    const s = await coinpay().checkoutSession(sessionId);
+    if (sessionPaid(s)) return creditTopup(sessionId);
+  } catch (e) {
+    console.error('checkout session check failed', sessionId, String(e?.message || e).slice(0, 200));
+  }
+  return false;
+}
+
+function renderFor(c, account, notice = '') {
+  return c.html(askPage({ account, questions: history(account.id), priceCents: PRICE_CENTS(), notice, topups: coinpayReady() }));
+}
+
+function adminOk(c) {
+  const key = process.env.ADMIN_KEY;
+  const m = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') || '');
+  if (!key || !m) return false;
+  const a = createHash('sha256').update(m[1]).digest();
+  const b = createHash('sha256').update(key).digest();
+  return timingSafeEqual(a, b);
+}
+
+const link = (token) => `${SITE}ask/${token}`;
+
+export function mountAsk(app) {
+  app.get('/ask', (c) => {
+    const account = me(c);
+    return account ? renderFor(c, account) : c.html(askSignedOut());
+  });
+
+  app.get('/ask/:token', (c) => {
+    const token = c.req.param('token');
+    const account = accountByToken(token);
+    if (!account) return c.html(askSignedOut(), 404);
+    remember(c, token);
+    c.header('cache-control', 'no-store');
+    return renderFor(c, account);
+  });
+
+  app.get('/api/me', (c) => {
+    const account = me(c);
+    if (!account) return c.json({ error: 'not signed in' }, 401);
+    return c.json({
+      name: account.name,
+      balance_cents: account.balance_cents,
+      price_cents: PRICE_CENTS(),
+      last_schema: account.last_schema,
+      history: history(account.id),
+    });
+  });
+
+  app.post('/api/ask', async (c) => {
+    const account = me(c);
+    if (!account) return c.json({ error: 'Your sign-in link did not work. Please open your personal link again.' }, 401);
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'Something went wrong sending the question. Please try again.' }, 400);
+    }
+    const question = String(body?.question ?? '');
+    const schema = body?.schema == null ? '' : String(body.schema);
+    const bad = checkAskInput(question, schema);
+    if (bad) return c.json({ error: bad }, 400);
+    const price = PRICE_CENTS();
+    if (account.balance_cents < price) {
+      return c.json({ error: 'Your balance is too low to ask. Please add money below. You were not charged.' }, 402);
+    }
+    if (workingQuestion(account.id)) {
+      return c.json({ error: 'Still working on your last question. Please wait for it to finish.' }, 409);
+    }
+    const id = startQuestion(account.id, question.trim(), schema);
+    void runAsk(id, question, schema);
+    return c.json({ id, status: 'working' }, 202);
+  });
+
+  app.get('/api/ask/:id', (c) => {
+    const account = me(c);
+    if (!account) return c.json({ error: 'not signed in' }, 401);
+    const q = getQuestion(c.req.param('id'));
+    if (!q || q.account_id !== account.id) return c.json({ error: 'not found' }, 404);
+    return c.json({
+      id: q.id,
+      status: q.status,
+      answer: q.answer,
+      error: q.error,
+      charged_cents: q.charged_cents,
+      elapsed_ms: (q.finished_at || Date.now()) - q.created_at,
+      balance_cents: getAccount(account.id).balance_cents,
+    });
+  });
+
+  app.post('/api/topup', async (c) => {
+    const account = me(c);
+    if (!account) return c.json({ error: 'Your sign-in link did not work. Please open your personal link again.' }, 401);
+    if (!coinpayReady()) return c.json({ error: 'Adding money is not switched on yet. Please ask Anthony.' }, 503);
+    let amount;
+    try {
+      amount = Number((await c.req.json())?.amount);
+    } catch {
+      amount = NaN;
+    }
+    if (!TOPUP_AMOUNTS.includes(amount)) return c.json({ error: `Pick one of: ${TOPUP_AMOUNTS.map((a) => '$' + a).join(', ')}` }, 400);
+    try {
+      const session = await coinpay().createCheckoutSession({
+        amount,
+        description: `dbml.db Ask balance: add $${amount}`,
+        customerEmail: `account-${account.id.slice(0, 8)}@users.dbml.db.pit.world`,
+        accountId: account.id,
+        property: new URL(SITE).host,
+        metadata: { account_id: account.id, kind: 'ask-topup', cents: amount * 100 },
+        successUrl: `${SITE}topup/return?session={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${SITE}ask`,
+      });
+      createTopup(account.id, amount * 100, session.id);
+      return c.json({ url: session.url, checkout_session_id: session.id });
+    } catch (e) {
+      console.error('checkout session failed', String(e?.message || e).slice(0, 300));
+      return c.json({ error: 'The payment page did not open. Please try again in a minute.' }, 502);
+    }
+  });
+
+  app.get('/topup/return', async (c) => {
+    const sessionId = c.req.query('session') || '';
+    const t = sessionId ? topupBySession(sessionId) : null;
+    let notice = '';
+    if (t) {
+      if (t.status !== 'paid') await settleIfPaid(sessionId);
+      const now = topupBySession(sessionId);
+      notice = now.status === 'paid'
+        ? `Thank you. ${'$' + (now.amount_cents / 100).toFixed(2)} was added to your balance.`
+        : 'Thank you. Your payment is on its way. Your balance goes up as soon as it arrives; reload this page in a few minutes.';
+    }
+    const account = me(c) || (t ? getAccount(t.account_id) : null);
+    if (!account || (me(c) && t && me(c).id !== t.account_id)) return c.redirect('/ask');
+    if (!me(c)) return c.redirect('/ask');
+    return renderFor(c, account, notice);
+  });
+
+  app.post('/hooks/coinpay', async (c) => {
+    const raw = await c.req.text();
+    const secret = process.env.COINPAY_WEBHOOK_SECRET;
+    if (!secret || !verifyWebhook(raw, c.req.header('x-coinpay-signature'), secret)) return c.json({ error: 'bad signature' }, 401);
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return c.json({ error: 'bad json' }, 400);
+    }
+    const ev = readWebhook(payload);
+    if (ev.paid && ev.checkoutSessionId && topupBySession(ev.checkoutSessionId)) {
+      const credited = creditTopup(ev.checkoutSessionId);
+      console.log('coinpay webhook', ev.type, ev.checkoutSessionId, credited ? 'credited' : 'already credited');
+    }
+    return c.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------- operator --
+  app.use('/admin/api/*', async (c, next) => {
+    if (!adminOk(c)) return c.json({ error: 'unauthorized' }, 401);
+    await next();
+  });
+  app.get('/admin/api/accounts', (c) => c.json(listAccounts()));
+  app.post('/admin/api/accounts', async (c) => {
+    const b = await c.req.json().catch(() => ({}));
+    const name = String(b.name || '').trim();
+    if (!name) return c.json({ error: 'name is required' }, 400);
+    const { account, token } = createAccount(name, Math.max(0, Math.trunc(Number(b.credit_cents || 0))));
+    return c.json({ account, link: link(token) }, 201);
+  });
+  app.post('/admin/api/accounts/:id/credit', async (c) => {
+    const b = await c.req.json().catch(() => ({}));
+    const cents = Math.trunc(Number(b.cents));
+    if (!Number.isFinite(cents) || cents === 0) return c.json({ error: 'cents is required (negative to take back)' }, 400);
+    if (!getAccount(c.req.param('id'))) return c.json({ error: 'not found' }, 404);
+    grantCredit(c.req.param('id'), cents, b.ref ? String(b.ref) : undefined);
+    return c.json({ account: getAccount(c.req.param('id')) });
+  });
+  app.post('/admin/api/accounts/:id/link', (c) => {
+    const token = reissueToken(c.req.param('id'));
+    return token ? c.json({ link: link(token), note: 'the old link no longer works' }) : c.json({ error: 'not found' }, 404);
+  });
+  app.post('/admin/api/accounts/:id/revoke', (c) => (revokeToken(c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: 'not found' }, 404)));
+  app.post('/admin/api/topups/:session/settle', async (c) => c.json({ credited: await settleIfPaid(c.req.param('session')) }));
+  app.get('/admin/api/costs', (c) => c.json(costReport()));
+  app.get('/admin/api/backup', (c) => {
+    const bytes = backupBytes();
+    if (!bytes) return c.json({ error: 'no database file' }, 404);
+    return c.body(bytes, 200, { 'content-type': 'application/vnd.sqlite3', 'content-disposition': 'attachment; filename="dbml-db.sqlite"' });
+  });
+  app.get('/admin/api/accounts/:id/pending-topups', (c) => c.json(pendingTopups(c.req.param('id'))));
+}
