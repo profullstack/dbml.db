@@ -171,11 +171,13 @@ async function answerWithRetry(question, facts, t0) {
   const alternates = (process.env.ASK_RETRY_MODELS || 'qwen3:4b,huihui_ai/qwen3.5-abliterated:4b').split(',').map((m) => m.trim()).filter(Boolean);
   const user = buildPrompt(question, facts);
   let last;
-  for (let attempt = 0; attempt <= alternates.length; attempt++) {
+  const delay = Number(process.env.ASK_RETRY_DELAY_MS ?? 8000);
+  const maxAttempts = Number(process.env.ASK_MAX_ATTEMPTS || 8);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (attempt > 0) await new Promise((res) => setTimeout(res, delay));
     const left = budget - (Date.now() - t0);
     if (attempt > 0 && left < 45000) break;
     try {
-      if (attempt > 0) await new Promise((res) => setTimeout(res, Number(process.env.ASK_RETRY_DELAY_MS ?? 3000)));
       const r = await getAi(attempt > 0).streamText({
         system: SYSTEM,
         user,
@@ -183,7 +185,7 @@ async function answerWithRetry(question, facts, t0) {
         temperature: 0.2,
         feature: 'ask',
         timeoutMs: Math.max(30000, left),
-        ...(attempt > 0 ? { models: { c0mpute: alternates[attempt - 1] } } : {}),
+        ...(attempt > 0 ? { models: { c0mpute: alternates[(attempt - 1) % alternates.length] } } : {}),
       });
       if (stripThink(r.text)) return r;
       last = new Error('no answer text (reasoning only or empty)');
