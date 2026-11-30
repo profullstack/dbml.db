@@ -1,6 +1,6 @@
 {
   "name": "dbml.db",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "DBML as a service for AI agents: validate, parse, review and convert database schemas over an HTTP API, MCP server and CLI.",
   "type": "module",

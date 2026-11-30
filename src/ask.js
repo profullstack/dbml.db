@@ -6,11 +6,13 @@
  * findings in an answer are exact, not model guesses.
  *
  * Models: @profullstack/ai-providers, c0mpute first, OpenAI/Anthropic
- * alternating as fallback when keys are configured.
+ * alternating as fallback when keys are configured. A paid provider is only
+ * offered for a question when what the asker pays covers at least
+ * ASK_MIN_MARGIN (default 2) times its worst-case cost (see paidAllowed).
  */
 import { createAiProviders } from '@profullstack/ai-providers';
 import { fromSql, review, summarize, toSql, validate } from './dbml.js';
-import { failQuestion, finishQuestion } from './store.js';
+import { failQuestion, finishQuestion, startQuestion, workingQuestion } from './store.js';
 
 export const PRICE_CENTS = () => Number(process.env.ASK_PRICE_CENTS || 5);
 const MAX_QUESTION = 4000;
@@ -139,12 +141,39 @@ export function buildPrompt(question, facts) {
   return parts.join('\n\n');
 }
 
-/** USD per million tokens, by provider; env overrides. c0mpute bills per job, logged as 0 until priced. */
-function rates(provider) {
+/**
+ * USD per million tokens, by provider; env overrides. c0mpute bills per job,
+ * logged as 0 until priced. Defaults: gpt-5-mini, claude-haiku-5-5 (the
+ * router's default fallback models).
+ */
+export function rates(provider) {
   const env = process.env;
-  const d = { c0mpute: [0, 0], openai: [0.25, 2], anthropic: [1, 5] }[provider] || [0, 0];
+  const d = { c0mpute: [0, 0], openai: [0.25, 2], anthropic: [0.1, 0.5] }[provider] || [0, 0];
   const up = String(provider || '').toUpperCase();
   return [Number(env[`AI_COST_${up}_IN`] ?? d[0]), Number(env[`AI_COST_${up}_OUT`] ?? d[1])];
+}
+
+export const MAX_TOKENS = 2500;
+const PAID = ['openai', 'anthropic'];
+
+/**
+ * Worst-case cost in micro-USD of one call: the prompt counted at 3 chars a
+ * token (code tokenizes denser than prose's 4) and every allowed output token.
+ */
+export function worstCaseMicroUsd(provider, promptChars, maxTokens = MAX_TOKENS) {
+  const [rin, rout] = rates(provider);
+  return Math.ceil(promptChars / 3) * rin + maxTokens * rout;
+}
+
+/**
+ * The paid providers this question may use: price paid must be at least
+ * ASK_MIN_MARGIN x (paid spend so far on it + this call's worst case).
+ * c0mpute is always allowed.
+ */
+export function paidAllowed({ priceCents, promptChars, spentMicroUsd = 0, maxTokens = MAX_TOKENS }) {
+  const margin = Number(process.env.ASK_MIN_MARGIN || 2);
+  const paidMicroUsd = priceCents * 10000;
+  return PAID.filter((p) => margin * (spentMicroUsd + worstCaseMicroUsd(p, promptChars, maxTokens)) <= paidMicroUsd);
 }
 
 /**
@@ -166,10 +195,13 @@ export function stripThink(t) {
  * (its model service exits, or the network is busy), and the router treats
  * that as final for the call. The retry asks for the other live 4B model.
  */
-async function answerWithRetry(question, facts, t0) {
+async function answerWithRetry(question, facts, t0, priceCents) {
   const budget = Number(process.env.ASK_BUDGET_MS || 170000);
   const alternates = (process.env.ASK_RETRY_MODELS || 'qwen3:4b,huihui_ai/qwen3.5-abliterated:4b').split(',').map((m) => m.trim()).filter(Boolean);
   const user = buildPrompt(question, facts);
+  const promptChars = SYSTEM.length + user.length;
+  // Paid spend on this question so far, counted at worst case for calls that failed.
+  let spent = 0;
   let last;
   const delay = Number(process.env.ASK_RETRY_DELAY_MS ?? 8000);
   const maxAttempts = Number(process.env.ASK_MAX_ATTEMPTS || 8);
@@ -177,28 +209,35 @@ async function answerWithRetry(question, facts, t0) {
     if (attempt > 0) await new Promise((res) => setTimeout(res, delay));
     const left = budget - (Date.now() - t0);
     if (attempt > 0 && left < 45000) break;
+    const only = ['c0mpute', ...paidAllowed({ priceCents, promptChars, spentMicroUsd: spent })];
+    let used = null;
     try {
       const r = await getAi(attempt > 0).streamText({
         system: SYSTEM,
         user,
-        maxTokens: 2500,
+        only,
+        maxTokens: MAX_TOKENS,
         temperature: 0.2,
         feature: 'ask',
         timeoutMs: Math.max(30000, left),
         ...(attempt > 0 ? { models: { c0mpute: alternates[(attempt - 1) % alternates.length] } } : {}),
       });
+      used = r.provider;
       if (stripThink(r.text)) return r;
       last = new Error('no answer text (reasoning only or empty)');
     } catch (e) {
       last = e;
+      // A paid provider may have billed before failing: count the worst case.
+      for (const a of e?.attempts || []) if (PAID.includes(a.provider)) spent += worstCaseMicroUsd(a.provider, promptChars);
       console.error('ask attempt failed', attempt, String(e?.message || e).slice(0, 200));
     }
+    if (used && PAID.includes(used)) spent += worstCaseMicroUsd(used, promptChars);
   }
   throw last || new Error('no answer');
 }
 
 /** Run one question to the end. Never throws; records the outcome. */
-export async function runAsk(questionId, question, schemaText) {
+export async function runAsk(questionId, question, schemaText, priceCents = PRICE_CENTS()) {
   const t0 = Date.now();
   let facts;
   try {
@@ -208,7 +247,7 @@ export async function runAsk(questionId, question, schemaText) {
   }
   const exact = facts.exact.join('\n\n');
   try {
-    const r = await answerWithRetry(question, facts, t0);
+    const r = await answerWithRetry(question, facts, t0, priceCents);
     const text = stripThink(r.text);
     const [rin, rout] = rates(r.provider);
     const inTok = r.usage?.inputTokens ?? null;
@@ -221,7 +260,7 @@ export async function runAsk(questionId, question, schemaText) {
       outputTokens: outTok,
       costMicroUsd: Math.round((inTok || 0) * rin + (outTok || 0) * rout),
       ms: Date.now() - t0,
-      priceCents: PRICE_CENTS(),
+      priceCents,
     });
   } catch (e) {
     console.error('ask failed', questionId, String(e?.message || e).slice(0, 300));
@@ -231,4 +270,21 @@ export async function runAsk(questionId, question, schemaText) {
       ms: Date.now() - t0,
     });
   }
+}
+
+/**
+ * Start a question for an account: the checks every surface (page, API, MCP)
+ * shares. Returns {id} or {error, status}. The answer runs in the background.
+ */
+export function startAsk(account, question, schema) {
+  const q = String(question ?? '');
+  const s = schema == null ? '' : String(schema);
+  const bad = checkAskInput(q, s);
+  if (bad) return { error: bad, status: 400 };
+  const price = PRICE_CENTS();
+  if (account.balance_cents < price) return { error: 'Your balance is too low to ask. Please add money first. You were not charged.', status: 402 };
+  if (workingQuestion(account.id)) return { error: 'Still working on your last question. Please wait for it to finish.', status: 409 };
+  const id = startQuestion(account.id, q.trim(), s);
+  const done = runAsk(id, q, s, price);
+  return { id, done };
 }

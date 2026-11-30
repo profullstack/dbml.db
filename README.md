@@ -48,16 +48,29 @@ MySQL/SQL Server, mixed naming styles and singular/plural table names, columns
 that look like keys with no ref, isolated tables, missing timestamps, unused
 enums and wide tables. `GET /api/v1/rules` is the list.
 
-## Ask (pay as you go)
+## The DBA agent (Ask, pay as you go)
 
-A person asks a database question in plain words at `/ask/<personal link>` and
-gets an answer grounded in the engine: the schema's summary, every review
-finding and exact SQL go into the prompt, and the checker's exact output is
-added to convert and review answers. 5 cents per answered question from a
-prepaid balance; failures are free. Top up $5/$10/$20 through CoinPay's
-hosted checkout (no subscriptions). Everything asked stays on the page,
-newest first. Models: c0mpute first through `@profullstack/ai-providers`,
-OpenAI/Anthropic fallback when keys are set.
+A DBA as a service: a database question in plain words gets an answer
+grounded in the engine. The schema's summary, every review finding and exact
+SQL go into the prompt, and the checker's exact output is added to convert and
+review answers. 5 cents per answered question from a prepaid balance; failures
+are free. Top up $5/$10/$20 through CoinPay's hosted checkout (no
+subscriptions).
+
+- **People:** the "Ask the DBA agent" button on the home page asks about the
+  playground's schema in place; `/ask` is the full page with every past answer.
+  Anyone gets a personal link there (`POST /api/signup`, 5 per IP per hour,
+  `SIGNUP_CREDIT_CENTS` free credit, default 0).
+- **Agents:** `POST /api/ask` + `GET /api/ask/<id>` with
+  `Authorization: Bearer <token>`, or the MCP tools `ask_dba` / `ask_dba_result`
+  with the same header on the `/mcp` connection.
+- **Models:** c0mpute first through `@profullstack/ai-providers`. OpenAI or
+  Claude is offered for a question only when its price is at least
+  `ASK_MIN_MARGIN` (2) x the worst-case cost of the paid call (prompt at 3
+  chars/token, all 2,500 output tokens, plus any paid attempt that already
+  failed). Rates per million tokens: `AI_COST_OPENAI_IN/OUT` (0.25/2,
+  gpt-5-mini) and `AI_COST_ANTHROPIC_IN/OUT` (0.10/0.50, claude-haiku-5-5);
+  set them when changing `AI_OPENAI_MODEL` / `AI_ANTHROPIC_MODEL`.
 
 Operator (`ADMIN_KEY` from the vault):
 
@@ -99,8 +112,6 @@ https://dbml.db.pit.world.
 
 - Human review marketplace: let an agent request a paid review of its schema by
   a human DBA through c0mpute.com/humans. Not built.
-- Optional AI review on c0mpute (off unless a free c0mpute route is available;
-  no paid AI providers).
 - Diagram rendering (SVG) of a schema.
 
 ## Credits and license
