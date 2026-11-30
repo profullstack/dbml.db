@@ -104,11 +104,11 @@ export function buildMcpServer({ token = null } = {}) {
   }, run(() => SYNTAX));
 
   server.registerTool('ask_dba', {
-    description: `Ask the DBA agent a database question about a schema (DBML or SQL DDL): what is wrong, how to index, how to migrate, SQL for a dialect. The answer is written by an AI model given the review engine's exact findings and SQL, with that exact output appended. Paid: ${PRICE_CENTS()} cents per answer from the token's prepaid balance; failures are free. Waits up to wait_seconds, then returns status "working" and an id for ask_dba_result.`,
+    description: `Ask the DBA agent a database question about a schema (DBML or SQL DDL): what is wrong, how to index, how to migrate, SQL for a dialect. The answer is written by an AI model given the review engine's exact findings and SQL, with that exact output appended. Paid: ${PRICE_CENTS()} cents per answer from the token's prepaid balance; failures are free. An answer usually takes 30-90 s: this returns within wait_seconds (max 12, the gateway closes longer requests) with status "working" and an id; call ask_dba_result with that id every 5-10 s until status is "answered" or "failed".`,
     inputSchema: {
       question: z.string().describe('The question, in plain words'),
       schema: z.string().optional().describe('DBML or SQL CREATE TABLE statements'),
-      wait_seconds: z.number().int().min(0).max(170).default(150).describe('How long to wait for the answer'),
+      wait_seconds: z.number().int().min(0).max(12).default(10).describe('How long to wait before returning (max 12)'),
     },
   }, async ({ question, schema, wait_seconds: wait }) => {
     const account = accountByToken(token);
