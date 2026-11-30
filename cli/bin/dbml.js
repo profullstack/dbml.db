@@ -195,7 +195,11 @@ async function main() {
     }
     case 'from-sql': {
       const r = await call('POST', '/api/v1/sql-to-dbml', { sql: await readSource(file), dialect });
-      if (!r.ok) return printErrors(r.errors, file), 1;
+      if (!r.ok) {
+        printErrors(r.errors, file);
+        if (r.hint) console.error(`hint: that file looks like DBML, not SQL. Use: dbml to-sql ${file || '-'}`);
+        return 1;
+      }
       process.stdout.write(json ? JSON.stringify(r, null, 2) + '\n' : r.dbml);
       return 0;
     }

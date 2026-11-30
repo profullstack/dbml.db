@@ -1,12 +1,13 @@
-# dbml.db on c0mpute Apps. Stateless: no /data, no HEALTHCHECK (the c0mpute
+# dbml.db on c0mpute Apps. State (accounts, balances, Ask history) is one
+# SQLite file in /data, which c0mpute snapshots and restores. No HEALTHCHECK (the c0mpute
 # worker probes /health itself; a Docker HEALTHCHECK fights its snapshot pause).
 FROM node:24-alpine
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN corepack enable && pnpm install --prod --frozen-lockfile && pnpm store prune
 COPY --chown=node:node src ./src
-RUN chmod -R a+rX /app
-ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0
+RUN chmod -R a+rX /app && install -d -o node -g node -m 750 /data
+ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 DB_PATH=/data/dbml.db NODE_NO_WARNINGS=1
 USER node
 EXPOSE 8080
 CMD ["node", "src/server.js"]

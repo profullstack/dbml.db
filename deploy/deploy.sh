@@ -1,5 +1,7 @@
 #!/bin/sh
-# Deploy dbml.db to c0mpute Apps (run on a box with the c0mpute CLI and the
+# Deploy dbml.db to c0mpute Apps. Accounts and Ask history live in /data
+# (SQLite), snapshotted every 30 s and restored on redeploy or failover.
+# Deploy (run on a box with the c0mpute CLI and the
 # owner key, e.g. dev2). Stateless app: two copies, primary on vienna2 with
 # dev2 allowed as a second holder. The Moshpit name dbml.db points at the app id.
 #
@@ -22,6 +24,8 @@ exec c0mpute apps deploy . \
   --memory-mb 256 \
   --cpus 0.5 \
   --replicas 2 \
+  --state /data \
+  --snapshot-secs 30 \
   --wait-secs 240 \
   --host "$VIENNA2" \
   --host "$DEV2"

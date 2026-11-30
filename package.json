@@ -12,12 +12,15 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js"
+    "test": "DB_PATH=:memory: node --test test/*.test.js",
+    "admin": "node bin/admin.js"
   },
   "dependencies": {
     "@dbml/core": "13.1.0",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@profullstack/ai-providers": "0.3.3",
+    "@profullstack/coinpay-onboard": "0.5.1",
     "@profullstack/footer": "0.7.2",
     "@profullstack/throttle": "0.5.2",
     "@profullstack/x402-gateway": "0.20.0",

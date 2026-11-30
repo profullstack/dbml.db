@@ -72,6 +72,7 @@ button.primary{background:var(--acc);color:#0b0d0a;border-color:var(--acc);font-
 table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .sev-error{color:var(--err)}.sev-warning{color:var(--warn)}.sev-info{color:var(--info)}
 .tablewrap{overflow-x:auto}
+.askbig{display:inline-block;margin:14px 0 4px;padding:18px 28px;font-size:24px;font-weight:800;background:var(--acc);color:#0b0d0a;border-radius:14px;text-decoration:none}
 `;
 
 async function layout({ title, description, path = '/' }, body, script = '') {
@@ -135,6 +136,22 @@ Enum order_status {
 }
 `;
 
+export const SQL_SAMPLE = `CREATE TABLE customers (
+  id serial PRIMARY KEY,
+  email varchar(255) NOT NULL UNIQUE,
+  created_at timestamp DEFAULT now()
+);
+
+CREATE TABLE orders (
+  id serial PRIMARY KEY,
+  customer_id int NOT NULL REFERENCES customers(id),
+  total numeric(10,2) NOT NULL
+);
+`;
+
+/** Same test as looksLikeDbml in dbml.js, for the browser. */
+export const LOOKS_LIKE_DBML_JS = String.raw`/^\s*(\/\/[^\n]*\n\s*)*(Project|Table|Enum|Ref|TableGroup)\b/i.test(t) && !/^\s*(\/\/[^\n]*\n\s*)*create\s/i.test(t)`;
+
 const PLAYGROUND_JS = `<script>
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -148,10 +165,19 @@ const PLAYGROUND_JS = `<script>
     } catch (e) { out.textContent = 'request failed: ' + e.message; }
   };
   const src = () => $('#src').value;
+  const looksLikeDbml = (t) => ${LOOKS_LIKE_DBML_JS};
+  const SQL_SAMPLE = ${JSON.stringify(SQL_SAMPLE)};
   document.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => {
     const op = b.dataset.do;
     if (op === 'to-sql') return call('/api/v1/dbml-to-sql', { dbml: src(), dialect: $('#dialect').value });
-    if (op === 'from-sql') return call('/api/v1/sql-to-dbml', { sql: src(), dialect: $('#dialect').value === 'oracle' ? 'oracle' : $('#dialect').value });
+    if (op === 'from-sql') {
+      if (looksLikeDbml(src())) {
+        out.innerHTML = "That's DBML. Paste SQL (CREATE TABLE ...) to convert it, or use DBML &rarr; SQL. <a href='#' id='loadsql'>Load an SQL example</a>";
+        document.getElementById('loadsql').addEventListener('click', (e) => { e.preventDefault(); $('#src').value = SQL_SAMPLE; out.textContent = 'SQL example loaded. Press SQL \u2192 DBML.'; });
+        return;
+      }
+      return call('/api/v1/sql-to-dbml', { sql: src(), dialect: $('#dialect').value });
+    }
     call('/api/v1/' + op, { dbml: src() });
   }));
 })();
@@ -161,6 +187,9 @@ export async function homePage() {
   const body = `
 <h1>DBML for AI agents</h1>
 <p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
+
+<p><a class="askbig" href="/ask">Ask a question about your schema</a></p>
+<p class="lede">Ask in plain words and get an answer checked against your actual schema. Pay as you go: 5 cents a question, with a personal link and a prepaid balance.</p>
 
 <div class="cards">
   <div class="card"><h3>Validate + parse</h3><p>Syntax and semantic errors with line/column, or a JSON model of every table, column, index, ref and enum.</p></div>

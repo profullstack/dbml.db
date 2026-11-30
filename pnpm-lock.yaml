@@ -17,6 +17,12 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
+      '@profullstack/ai-providers':
+        specifier: 0.3.3
+        version: 0.3.3
+      '@profullstack/coinpay-onboard':
+        specifier: 0.5.1
+        version: 0.5.1
       '@profullstack/footer':
         specifier: 0.7.2
         version: 0.7.2
@@ -58,6 +64,16 @@ packages:
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
+
+  '@profullstack/ai-providers@0.3.3':
+    resolution: {integrity: sha512-8nams0QzinxZ6vcycOvQXp2h10pVRTj5dk6Z7sX2xY0RdWwwb1KO+7MhqJsW9WRyNNKOApt0lGd+N2FxO+f6MQ==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  '@profullstack/coinpay-onboard@0.5.1':
+    resolution: {integrity: sha512-vuM/1vYvkXP2E/tBcTBZ8JY4K49qtSPPY1N9XRQvIlcy0Sezr+spOf6vYBkRPhasKcFqda44MRLgxPseG9Kvdg==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@profullstack/footer@0.7.2':
     resolution: {integrity: sha512-2Va4LEsVM7PJEGkiNaSn//Zbp3u/EP1jhJff0Q8WfhKZJieUxqXPZZGv0R3qQjy4qiFMNYQATuNXM4ZXNXsVpA==}
@@ -501,6 +517,16 @@ snapshots:
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
+      - supports-color
+
+  '@profullstack/ai-providers@0.3.3': {}
+
+  '@profullstack/coinpay-onboard@0.5.1':
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
       - supports-color
 
   '@profullstack/footer@0.7.2': {}

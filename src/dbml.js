@@ -245,6 +245,10 @@ export function toSql(dbml, dialect = 'postgres') {
   }
 }
 
+/** True when text starts like DBML (after // comments), not SQL. */
+export const looksLikeDbml = (text) => /^\s*(\/\/[^\n]*\n\s*)*(Project|Table|Enum|Ref|TableGroup)\b/i.test(String(text || '')) && !/^\s*(\/\/[^\n]*\n\s*)*create\s/i.test(String(text || ''));
+export const DBML_NOT_SQL_HINT = 'input looks like DBML, not SQL; use /api/v1/dbml-to-sql';
+
 /** SQL DDL (or schema.rb / JSON) -> DBML. */
 export function fromSql(sql, dialect = 'postgres') {
   const d = normalizeDialect(dialect, SQL_IMPORT_DIALECTS);
@@ -252,7 +256,9 @@ export function fromSql(sql, dialect = 'postgres') {
   try {
     return { ok: true, dialect: d, dbml: importer.import(sql, d), errors: [] };
   } catch (err) {
-    return { ok: false, dialect: d, dbml: null, errors: diagnostics(err) };
+    const out = { ok: false, dialect: d, dbml: null, errors: diagnostics(err) };
+    if (looksLikeDbml(sql)) out.hint = DBML_NOT_SQL_HINT;
+    return out;
   }
 }
 
