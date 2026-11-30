@@ -16,17 +16,23 @@ export const PRICE_CENTS = () => Number(process.env.ASK_PRICE_CENTS || 5);
 const MAX_QUESTION = 4000;
 const MAX_SCHEMA = 200 * 1024;
 
-let ai = null;
-const getAi = () => (ai ??= createAiProviders({
+const build = () => createAiProviders({
   env: {
     ...process.env,
     C0MPUTE_MODELS: process.env.C0MPUTE_MODELS || 'huihui_ai/qwen3.5-abliterated:4b,qwen3:4b',
     C0MPUTE_TIMEOUT_MS: process.env.C0MPUTE_TIMEOUT_MS || '110000',
   },
-}));
+});
+let ai = null;
+let stub = null;
+/**
+ * The shared router, or a fresh one for a retry: the router parks c0mpute for
+ * 30 s after a dropped job, which would fail an immediate retry unseen.
+ */
+const getAi = (fresh = false) => stub || (fresh ? build() : (ai ??= build()));
 /** For tests: swap the model layer. */
 export function setAi(x) {
-  ai = x;
+  stub = x;
 }
 
 export function checkAskInput(question, schema) {
@@ -110,7 +116,8 @@ export const SYSTEM = [
   'You are given facts from an exact schema checker. Trust them over your own guesses.',
   'Use only table and column names that appear in the facts or the schema. Never invent tables or columns.',
   'Quote real table and column names. If the facts do not settle the question, say clearly that you are not sure.',
-  'When SQL helps, put it in a ```sql code block. Do not repeat the whole schema back.',
+  'When SQL helps, put it in a ```sql code block. If the person did not name a database, write PostgreSQL SQL and say so.',
+  'Do not repeat the whole schema back.',
 ].join(' ');
 
 export function buildPrompt(question, facts) {
@@ -127,6 +134,8 @@ export function buildPrompt(question, facts) {
     : 'Schema checker findings: none.');
   if (facts.sql) parts.push(`Exact ${label(facts.sqlDialect)} SQL for this schema:\n\`\`\`sql\n${clip(facts.sql, 1500)}\n\`\`\``);
   parts.push(`Schema as DBML:\n\`\`\`\n${clip(facts.schema.dbml, 2200)}\n\`\`\``);
+  // Qwen3's switch: answer directly, no visible reasoning.
+  parts.push('Answer now, directly, without showing your reasoning. /no_think');
   return parts.join('\n\n');
 }
 
@@ -138,7 +147,53 @@ function rates(provider) {
   return [Number(env[`AI_COST_${up}_IN`] ?? d[0]), Number(env[`AI_COST_${up}_OUT`] ?? d[1])];
 }
 
-const stripThink = (t) => String(t || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*<\/think>/i, '').trim();
+/**
+ * Drop a model's visible reasoning. Qwen3 can stream its thinking as plain
+ * text ending in </think>; keep what follows. Text that is only reasoning
+ * (no </think>, opens like a scratchpad) is not an answer.
+ */
+export function stripThink(t) {
+  let s = String(t || '');
+  const end = s.lastIndexOf('</think>');
+  if (end >= 0) s = s.slice(end + '</think>'.length);
+  s = s.replace(/<think>[\s\S]*$/i, '').trim();
+  if (end < 0 && /^(okay|ok,|alright|hmm|let me|let's|first,? i|i need to|the user (wants|is asking))/i.test(s)) return '';
+  return s;
+}
+
+/**
+ * One model call, retried while there is time: a peer node can drop a job
+ * (its model service exits, or the network is busy), and the router treats
+ * that as final for the call. The retry asks for the other live 4B model.
+ */
+async function answerWithRetry(question, facts, t0) {
+  const budget = Number(process.env.ASK_BUDGET_MS || 170000);
+  const alternates = (process.env.ASK_RETRY_MODELS || 'qwen3:4b,huihui_ai/qwen3.5-abliterated:4b').split(',').map((m) => m.trim()).filter(Boolean);
+  const user = buildPrompt(question, facts);
+  let last;
+  for (let attempt = 0; attempt <= alternates.length; attempt++) {
+    const left = budget - (Date.now() - t0);
+    if (attempt > 0 && left < 45000) break;
+    try {
+      if (attempt > 0) await new Promise((res) => setTimeout(res, Number(process.env.ASK_RETRY_DELAY_MS ?? 3000)));
+      const r = await getAi(attempt > 0).streamText({
+        system: SYSTEM,
+        user,
+        maxTokens: 2500,
+        temperature: 0.2,
+        feature: 'ask',
+        timeoutMs: Math.max(30000, left),
+        ...(attempt > 0 ? { models: { c0mpute: alternates[attempt - 1] } } : {}),
+      });
+      if (stripThink(r.text)) return r;
+      last = new Error('no answer text (reasoning only or empty)');
+    } catch (e) {
+      last = e;
+      console.error('ask attempt failed', attempt, String(e?.message || e).slice(0, 200));
+    }
+  }
+  throw last || new Error('no answer');
+}
 
 /** Run one question to the end. Never throws; records the outcome. */
 export async function runAsk(questionId, question, schemaText) {
@@ -151,16 +206,8 @@ export async function runAsk(questionId, question, schemaText) {
   }
   const exact = facts.exact.join('\n\n');
   try {
-    const r = await getAi().streamText({
-      system: SYSTEM,
-      user: buildPrompt(question, facts),
-      maxTokens: 900,
-      temperature: 0.2,
-      feature: 'ask',
-      timeoutMs: Number(process.env.ASK_TIMEOUT_MS || 240000),
-    });
+    const r = await answerWithRetry(question, facts, t0);
     const text = stripThink(r.text);
-    if (!text) throw new Error('empty answer');
     const [rin, rout] = rates(r.provider);
     const inTok = r.usage?.inputTokens ?? null;
     const outTok = r.usage?.outputTokens ?? null;

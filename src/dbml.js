@@ -217,8 +217,12 @@ export function summarize(dbml) {
   };
 }
 
+/** Relations come as '1', '*', and optional forms like '0..1', '0..*'. */
+const isMany = (rel) => String(rel).includes('*');
+const cardinality = (r) => `${isMany(r.from.relation) ? '*' : '1'}-${isMany(r.to.relation) ? '*' : '1'}`;
+
 function relSymbol(r) {
-  return { '*-1': '>', '1-*': '<', '1-1': '-', '*-*': '<>' }[r.kind] || '-';
+  return { '*-1': '>', '1-*': '<', '1-1': '-', '*-*': '<>' }[cardinality(r)] || '-';
 }
 
 function primaryKey(t) {
@@ -230,7 +234,7 @@ function primaryKey(t) {
 
 /** [foreign-key side, referenced side] of a ref. The "*" end holds the key; 1-1 uses the first endpoint. */
 function fkSide(r) {
-  if (r.from.relation === '1' && r.to.relation === '*') return [r.to, r.from];
+  if (!isMany(r.from.relation) && isMany(r.to.relation)) return [r.to, r.from];
   return [r.from, r.to];
 }
 
@@ -418,7 +422,7 @@ export function review(dbml, { rules: only = null } = {}) {
   for (const r of m.refs) {
     touched.add(r.from.table);
     touched.add(r.to.table);
-    if (r.kind === '*-*') {
+    if (cardinality(r) === '*-*') {
       add('many_to_many_ref', `Ref ${r.from.table}.${r.from.columns.join(',')} <> ${r.to.table}.${r.to.columns.join(',')} is many-to-many; add a junction table.`, { table: r.from.table, line: r.line, col: r.column });
       continue;
     }

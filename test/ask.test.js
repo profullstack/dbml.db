@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 
 process.env.DB_PATH = ':memory:';
+process.env.ASK_RETRY_DELAY_MS = '0';
 process.env.ADMIN_KEY = 'test-admin-key-123456';
 process.env.COINPAY_WEBHOOK_SECRET = 'whsec_test';
 process.env.COINPAY_API_KEY = 'cp_test';
@@ -177,4 +178,20 @@ test('home page has the Ask button and the from-sql guard', async () => {
   assert.match(html, /href="\/ask"/);
   assert.match(html, /That's DBML\. Paste SQL/);
   assert.match(html, /Load an SQL example/);
+});
+
+test('optional refs from SQL import (<?) keep the foreign key on the right side', async () => {
+  const { review: rv } = await import('../src/dbml.js');
+  const r = rv('Table c { id int [pk] }\nTable o { id int [pk]\n c_id int [not null]\n Indexes { c_id } }\nRef: c.id <? o.c_id');
+  assert.deepEqual(r.findings.filter((f) => f.rule === 'ref_target_not_unique' || f.rule === 'unindexed_foreign_key'), []);
+  const sql = fromSql('CREATE TABLE c (id int primary key); CREATE TABLE o (id int primary key, c_id int not null references c(id));', 'postgres');
+  assert.ok(!rv(sql.dbml).findings.some((f) => f.rule === 'ref_target_not_unique'));
+});
+
+test('model reasoning is stripped; reasoning-only text is not an answer', async () => {
+  const { stripThink } = await import('../src/ask.js');
+  assert.equal(stripThink('Okay, let me think.\nStuff.</think>\n\nAdd an index on orders(customer_id).'), 'Add an index on orders(customer_id).');
+  assert.equal(stripThink('<think>x</think>Answer.'), 'Answer.');
+  assert.equal(stripThink("Okay, let's tackle this question. The user wants"), '');
+  assert.equal(stripThink('Your schema is missing a primary key.'), 'Your schema is missing a primary key.');
 });
