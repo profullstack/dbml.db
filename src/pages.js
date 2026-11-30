@@ -349,7 +349,7 @@ ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
 <pre>curl -s ${h(SITE)}api/ask -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \\
   -d '{"question":"What would you index?","schema":"Table users { id int [pk] }"}'      # {id}
 curl -s ${h(SITE)}api/ask/$ID -H "authorization: Bearer $TOKEN"                        # {status, answer}</pre>
-<p>Over MCP: send the same <code>Authorization: Bearer</code> header on the connection and call <code>ask_dba</code> (waits for the answer) or <code>ask_dba_result</code>.</p>
+<p>Over MCP: send the same <code>Authorization: Bearer</code> header on the connection and call <code>ask_dba</code> (returns an id within 12 s), then <code>ask_dba_result</code> every 5-10 s until the answer is in (usually 30-90 s).</p>
 <pre>claude mcp add --transport http dbml ${h(SITE)}mcp --header "Authorization: Bearer $TOKEN"</pre>
 
 <h2 id="mcp">MCP server</h2>

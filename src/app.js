@@ -196,7 +196,7 @@ Inputs up to ${MAX_INPUT_BYTES / 1024} KiB. ${process.env.RATE_LIMIT_PER_MIN || 
 A plain-words answer to a database question, grounded in the engine's exact findings and SQL. ${process.env.ASK_PRICE_CENTS || 5} cents per answer from a prepaid balance; failures are free.
 Token: get a personal link at ${SITE}ask (token = the part after /ask/), top up there. Send "Authorization: Bearer <token>".
 - POST /api/ask {question, schema?} -> 202 {id}; GET /api/ask/<id> -> {status: working|answered|failed, answer, error}
-- MCP: ask_dba {question, schema?, wait_seconds?}, ask_dba_result {id} (same Bearer header on /mcp)
+- MCP: ask_dba {question, schema?, wait_seconds? (max 12)} -> {id, status}; poll ask_dba_result {id} every 5-10 s (answers take 30-90 s). Same Bearer header on /mcp.
 
 ## Review rules
 ${RULES.map((r) => `- ${r.id} (${r.severity}): ${r.description}`).join('\n')}
