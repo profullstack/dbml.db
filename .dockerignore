@@ -6,3 +6,6 @@ cli
 deploy
 *.md
 .env*
+.claude
+data
+bin
