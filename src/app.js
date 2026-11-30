@@ -1,0 +1,187 @@
+import { Hono } from 'hono';
+import { descriptor } from '@profullstack/footer';
+import { throttle } from '@profullstack/throttle/hono';
+import {
+  fromSql, format, InputError, MAX_INPUT_BYTES, normalizeDialect, parse, review, RULES,
+  SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS, summarize, toSql, validate,
+} from './dbml.js';
+import { handleMcp, TOOL_NAMES } from './mcp.js';
+import { SYNTAX } from './syntax.js';
+import { docsPage, homePage, SITE } from './pages.js';
+import { VERSION } from './version.js';
+import { createPaywall } from './pay.js';
+
+export const app = new Hono();
+
+/**
+ * Who a caller is for the rate limit. Behind the pit.world relay and the
+ * c0mpute gateway the visitor is the first X-Forwarded-For hop (same as my.ip).
+ */
+function identify(request) {
+  const xff = request.headers.get('x-forwarded-for');
+  const first = xff?.split(',')[0]?.trim();
+  return first || request.headers.get('x-real-ip') || null;
+}
+
+const gateway = createPaywall();
+app.use(
+  '*',
+  throttle({
+    gateway: gateway || undefined,
+    limit: Number(process.env.RATE_LIMIT_PER_MIN || 60),
+    headroom: 1,
+    identify,
+    rules: [
+      { path: '/health', open: true },
+      { path: '/robots.txt', open: true },
+      { path: '/llms.txt', open: true },
+    ],
+  }),
+);
+
+app.use('*', async (c, next) => {
+  await next();
+  c.header('x-content-type-options', 'nosniff');
+  c.header('referrer-policy', 'strict-origin-when-cross-origin');
+  if (c.req.path.startsWith('/api/') || c.req.path === '/mcp') {
+    c.header('access-control-allow-origin', '*');
+    c.header('access-control-allow-headers', 'content-type, authorization, mcp-session-id, mcp-protocol-version');
+    c.header('access-control-allow-methods', 'GET, POST, OPTIONS');
+    c.header('access-control-expose-headers', 'mcp-session-id');
+  }
+});
+app.options('/api/*', (c) => c.body(null, 204));
+app.options('/mcp', (c) => c.body(null, 204));
+
+/** Read the input from JSON ({dbml}/{sql}/{input}) or a raw text body. */
+async function readInput(c, field) {
+  const type = c.req.header('content-type') || '';
+  const len = Number(c.req.header('content-length') || 0);
+  if (len > MAX_INPUT_BYTES * 2) throw new InputError(`body is larger than ${MAX_INPUT_BYTES / 1024} KiB`, 413);
+  if (type.includes('application/json')) {
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      throw new InputError('body is not valid JSON');
+    }
+    if (!body || typeof body !== 'object') throw new InputError('body must be a JSON object');
+    return { text: body[field] ?? body.input, body };
+  }
+  return { text: await c.req.text(), body: Object.fromEntries(new URL(c.req.url).searchParams) };
+}
+
+function api(field, fn) {
+  return async (c) => {
+    try {
+      const { text, body } = await readInput(c, field);
+      const out = fn(text, body);
+      const failed = out.valid === false || out.ok === false;
+      return c.json(out, failed && !fn.always200 ? 422 : 200);
+    } catch (e) {
+      if (e instanceof InputError) return c.json({ error: e.message }, e.status);
+      console.error(e);
+      return c.json({ error: 'internal error' }, 500);
+    }
+  };
+}
+
+const validateFn = (t) => validate(t);
+validateFn.always200 = true;
+
+app.post('/api/v1/validate', api('dbml', validateFn));
+app.post('/api/v1/parse', api('dbml', (t) => parse(t)));
+app.post('/api/v1/summary', api('dbml', (t) => summarize(t)));
+app.post('/api/v1/review', api('dbml', (t, b) => review(t, { rules: Array.isArray(b.rules) ? b.rules : b.rules ? String(b.rules).split(',') : null })));
+app.post('/api/v1/format', api('dbml', (t) => format(t)));
+app.post('/api/v1/dbml-to-sql', api('dbml', (t, b) => toSql(t, b.dialect || 'postgres')));
+app.post('/api/v1/sql-to-dbml', api('sql', (t, b) => fromSql(t, b.dialect || 'postgres')));
+/** One convert endpoint: {from, to, input}; one side must be dbml. */
+app.post('/api/v1/convert', api('input', (t, b) => {
+  const from = String(b.from || 'dbml').toLowerCase();
+  const to = String(b.to || 'postgres').toLowerCase();
+  if (from === 'dbml' && to === 'dbml') return format(t);
+  if (from === 'dbml') return toSql(t, normalizeDialect(to, SQL_EXPORT_DIALECTS));
+  if (to === 'dbml') return fromSql(t, normalizeDialect(from, SQL_IMPORT_DIALECTS));
+  throw new InputError('one of "from" or "to" must be "dbml"');
+}));
+app.get('/api/v1/rules', (c) => c.json(RULES));
+app.get('/api/v1/syntax', (c) => c.text(SYNTAX));
+app.get('/api/v1', (c) => c.json({
+  name: 'dbml.db',
+  version: VERSION,
+  docs: `${SITE}docs`,
+  mcp: `${SITE}mcp`,
+  endpoints: {
+    'POST /api/v1/validate': '{dbml} -> {valid, errors[]}',
+    'POST /api/v1/parse': '{dbml} -> {valid, errors[], model}',
+    'POST /api/v1/summary': '{dbml} -> {valid, summary}',
+    'POST /api/v1/review': '{dbml, rules?} -> {valid, score, counts, findings[]}',
+    'POST /api/v1/format': '{dbml} -> {ok, dbml}',
+    'POST /api/v1/dbml-to-sql': `{dbml, dialect: ${SQL_EXPORT_DIALECTS.join('|')}} -> {ok, sql}`,
+    'POST /api/v1/sql-to-dbml': `{sql, dialect: ${SQL_IMPORT_DIALECTS.join('|')}} -> {ok, dbml}`,
+    'POST /api/v1/convert': '{from, to, input} -> {ok, sql|dbml}',
+    'GET /api/v1/rules': 'review rules',
+    'GET /api/v1/syntax': 'DBML cheat sheet (text)',
+  },
+  mcp_tools: TOOL_NAMES,
+}));
+app.all('/api/*', (c) => c.json({ error: 'not found', see: `${SITE}api/v1` }, 404));
+
+app.all('/mcp', async (c) => {
+  if (c.req.method === 'GET') {
+    // Streamable HTTP without sessions has no server->client stream to open.
+    if ((c.req.header('accept') || '').includes('text/event-stream')) return c.body(null, 405, { allow: 'POST' });
+    return c.json({ name: 'dbml.db', transport: 'streamable-http', endpoint: `${SITE}mcp`, tools: TOOL_NAMES });
+  }
+  return handleMcp(c.req.raw);
+});
+
+app.get('/health', (c) => c.json({ ok: true, version: VERSION }));
+app.get('/', async (c) => c.html(await homePage()));
+app.get('/docs', async (c) => c.html(await docsPage()));
+app.get('/llms.txt', (c) => c.text(llmsTxt(), 200, { 'content-type': 'text/plain; charset=utf-8' }));
+app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE}sitemap.xml\n`));
+app.get('/sitemap.xml', (c) => c.body(
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}</loc></url><url><loc>${SITE}docs</loc></url><url><loc>${SITE}llms.txt</loc></url></urlset>\n`,
+  200, { 'content-type': 'application/xml' },
+));
+app.get('/.well-known/openwebring.json', (c) => c.json(descriptor({ site: SITE, name: 'dbml.db', madeBy: 'both' })));
+app.get('/install.sh', (c) => c.body(
+  `#!/bin/sh\n# dbml.db CLI: https://dbml.db.pit.world/docs\nset -e\nnpm install -g @profullstack/dbml\necho "installed: dbml --help"\n`,
+  200, { 'content-type': 'text/x-shellscript; charset=utf-8' },
+));
+app.notFound((c) => c.text('not found', 404));
+
+export function llmsTxt() {
+  return `# dbml.db
+
+> DBML as a service for AI agents: validate, parse, summarize, review and convert database schemas written in DBML (https://dbml.dbdiagram.io/docs). HTTP API, MCP server and CLI. Free, rate limited, no account.
+
+- Site: ${SITE}
+- Docs: ${SITE}docs
+- MCP (streamable HTTP): ${SITE}mcp  tools: ${TOOL_NAMES.join(', ')}
+- API index: ${SITE}api/v1
+- CLI: npm i -g @profullstack/dbml  (dbml validate|parse|summary|review|format|to-sql|from-sql|rules|syntax|mcp)
+
+## API (POST JSON, or a raw text body with ?dialect=)
+- /api/v1/validate {dbml} -> {valid, errors:[{message,line,column,end_line,end_column,code}]}
+- /api/v1/parse {dbml} -> {valid, errors, model:{project,tables,refs,enums,table_groups}}
+- /api/v1/summary {dbml} -> {valid, summary:{counts,tables,refs,enums,text}}
+- /api/v1/review {dbml, rules?} -> {valid, score, counts, findings:[{rule,severity,message,table,column,line}]}
+- /api/v1/format {dbml} -> {ok, dbml}
+- /api/v1/dbml-to-sql {dbml, dialect: ${SQL_EXPORT_DIALECTS.join('|')}} -> {ok, sql}
+- /api/v1/sql-to-dbml {sql, dialect: ${SQL_IMPORT_DIALECTS.join('|')}} -> {ok, dbml}
+- /api/v1/convert {from, to, input}
+- GET /api/v1/rules, GET /api/v1/syntax
+
+Invalid DBML answers 422 with errors carrying line and column (validate answers 200 with valid:false).
+Inputs up to ${MAX_INPUT_BYTES / 1024} KiB. ${process.env.RATE_LIMIT_PER_MIN || 60} requests/minute per caller.
+
+## Review rules
+${RULES.map((r) => `- ${r.id} (${r.severity}): ${r.description}`).join('\n')}
+
+## Credits
+Parsing and SQL conversion: @dbml/core by Holistics (Apache-2.0), https://github.com/holistics/dbml
+`;
+}

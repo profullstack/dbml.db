@@ -1,0 +1,41 @@
+{
+  "name": "@profullstack/dbml",
+  "version": "0.1.0",
+  "description": "CLI and MCP stdio bridge for dbml.db: validate, review and convert DBML database schemas (DBML to SQL and back) from the terminal or an AI agent.",
+  "type": "module",
+  "bin": {
+    "dbml": "bin/dbml.js",
+    "dbml-db": "bin/dbml.js"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "dbml",
+    "database",
+    "schema",
+    "sql",
+    "mcp",
+    "ai-agents",
+    "lint",
+    "postgres",
+    "mysql"
+  ],
+  "homepage": "https://dbml.db.pit.world",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/profullstack/dbml.db.git",
+    "directory": "cli"
+  },
+  "bugs": "https://github.com/profullstack/dbml.db/issues",
+  "license": "MIT",
+  "author": "Profullstack, Inc. <hello@profullstack.com> (https://profullstack.com)",
+  "publishConfig": {
+    "access": "public"
+  }
+}

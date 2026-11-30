@@ -1,0 +1,91 @@
+# dbml.db
+
+DBML as a service for AI agents. Build, validate, review and convert database
+schemas written in [DBML](https://dbml.dbdiagram.io/docs) over an HTTP API, an
+MCP server and a CLI.
+
+- Site: https://dbml.db.pit.world (Moshpit name `dbml.db`)
+- MCP (streamable HTTP): https://dbml.db.pit.world/mcp
+- Docs: https://dbml.db.pit.world/docs · [llms.txt](https://dbml.db.pit.world/llms.txt)
+- CLI: `npm i -g @profullstack/dbml`
+
+Free, no account, rate limited per caller. No AI model is called: every answer is
+deterministic.
+
+## What it does
+
+| | API | MCP tool | CLI |
+| --- | --- | --- | --- |
+| Validate (errors with line/column) | `POST /api/v1/validate` | `validate_dbml` | `dbml validate` |
+| Parse to a JSON model | `POST /api/v1/parse` | `parse_dbml` | `dbml parse` |
+| Summary (counts, outline) | `POST /api/v1/summary` | `summarize_dbml` | `dbml summary` |
+| Review (lint, score 0-100) | `POST /api/v1/review` | `review_dbml` | `dbml review`, `dbml watch` |
+| Canonical format | `POST /api/v1/format` | `format_dbml` | `dbml format` |
+| DBML to SQL (postgres, mysql, mssql, oracle) | `POST /api/v1/dbml-to-sql` | `dbml_to_sql` | `dbml to-sql` |
+| SQL to DBML (postgres, mysql, mssql, oracle, snowflake, schemarb, json) | `POST /api/v1/sql-to-dbml` | `sql_to_dbml` | `dbml from-sql` |
+| Review rules | `GET /api/v1/rules` | `list_review_rules` | `dbml rules` |
+| DBML cheat sheet | `GET /api/v1/syntax` | `dbml_syntax` | `dbml syntax` |
+
+```sh
+curl -s https://dbml.db.pit.world/api/v1/review -H 'content-type: application/json' \
+  -d '{"dbml":"Table users { id int [pk]\n email varchar }"}'
+
+curl -s 'https://dbml.db.pit.world/api/v1/dbml-to-sql?dialect=mysql' \
+  -H 'content-type: text/plain' --data-binary @schema.dbml
+
+claude mcp add --transport http dbml https://dbml.db.pit.world/mcp
+```
+
+Invalid DBML answers `422` with `errors: [{message, line, column, end_line, end_column, code}]`
+(`/validate` answers `200` with `valid: false`).
+
+### Review rules
+
+Missing primary keys, refs to non-unique columns, foreign key type mismatches,
+unindexed and nullable foreign keys, many-to-many refs, duplicate and redundant
+indexes, SQL reserved words, float money columns, varchar without length on
+MySQL/SQL Server, mixed naming styles and singular/plural table names, columns
+that look like keys with no ref, isolated tables, missing timestamps, unused
+enums and wide tables. `GET /api/v1/rules` is the list.
+
+## Run it
+
+```sh
+pnpm install
+pnpm start          # http://localhost:8080
+pnpm test
+```
+
+Env: `PORT` (8080), `HOST`, `SITE_URL` (https://dbml.db.pit.world),
+`RATE_LIMIT_PER_MIN` (60). Paid tier (optional): `COINPAY_X402_KEY` (scoped
+CoinPay key with `payments:create`) and `CRAWL_PAY_TO` (EVM address); with both
+set, a caller over the free limit is offered a $1 day pass over x402 / CoinPay
+checkout instead of a plain 429. Keys live in the logicsrc vault
+`profullstack/dbml-db--prod`, never in the repo.
+
+## Deploy
+
+c0mpute Apps (stateless, 2 copies, primary on vienna2, dev2 allowed):
+
+```sh
+sh deploy/deploy.sh                       # prints the app id
+moshcode name c0mpute dbml.db <app_id>    # only when the app id changes
+```
+
+The Moshpit name `dbml.db` (ending `.db`) serves the app; the web2 address is
+https://dbml.db.pit.world.
+
+## TODO
+
+- Human review marketplace: let an agent request a paid review of its schema by
+  a human DBA through c0mpute.com/humans. Not built.
+- Optional AI review on c0mpute (off unless a free c0mpute route is available;
+  no paid AI providers).
+- Diagram rendering (SVG) of a schema.
+
+## Credits and license
+
+Parsing and SQL import/export use [@dbml/core](https://github.com/holistics/dbml)
+by Holistics, licensed Apache-2.0 (see NOTICE). DBML is their language; this is
+an independent service. The code in this repository is MIT, Copyright (c) 2026
+Profullstack, Inc.

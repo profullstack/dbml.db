@@ -1,0 +1,8 @@
+node_modules
+.git
+.github
+test
+cli
+deploy
+*.md
+.env*

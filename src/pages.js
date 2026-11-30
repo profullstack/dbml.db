@@ -1,0 +1,260 @@
+import { footerHtml } from '@profullstack/footer';
+import { RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS } from './dbml.js';
+import { TOOL_NAMES } from './mcp.js';
+import { SYNTAX } from './syntax.js';
+import { VERSION } from './version.js';
+
+export const SITE = (process.env.SITE_URL || 'https://dbml.db.pit.world').replace(/\/$/, '') + '/';
+const HOST = new URL(SITE).host;
+
+const h = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+let pitFooter = { html: '', at: 0 };
+/** The pit.world network footer (pit.world, *.pit.world and Moshpit names only). Cached 1 h; never blocks a page. */
+async function pitWorldFooter() {
+  if (Date.now() - pitFooter.at < 3600_000) return pitFooter.html;
+  try {
+    const r = await fetch(`https://pit.world/snippets/footer.html?site=${encodeURIComponent(HOST)}`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) pitFooter = { html: await r.text(), at: Date.now() };
+    else pitFooter.at = Date.now() - 3000_000;
+  } catch {
+    pitFooter.at = Date.now() - 3000_000; // retry in ~10 min
+  }
+  return pitFooter.html;
+}
+
+let ringFooter = { html: '', at: 0 };
+/** Site links + the Profullstack webring row (server-rendered so the ring verifier sees it). */
+async function siteFooter() {
+  if (Date.now() - ringFooter.at < 900_000 && ringFooter.html) return ringFooter.html;
+  try {
+    const html = await footerHtml({
+      site: SITE,
+      name: 'dbml.db',
+      since: 2026,
+      links: [
+        { label: 'Docs', href: '/docs' },
+        { label: 'MCP', href: '/docs#mcp' },
+        { label: 'llms.txt', href: '/llms.txt' },
+        { label: 'Source', href: 'https://github.com/profullstack/dbml.db' },
+      ],
+    });
+    ringFooter = { html, at: Date.now() };
+  } catch {
+    ringFooter = { html: '<footer><p>dbml.db · <a href="/docs">Docs</a> · <a href="/llms.txt">llms.txt</a></p></footer>', at: Date.now() - 600_000 };
+  }
+  return ringFooter.html;
+}
+
+const CSS = `
+:root{--bg:#0b0d0a;--fg:#e7ecdf;--mute:#9aa594;--acc:#a6ff1a;--card:#141812;--line:#262d22;--err:#ff6b6b;--warn:#ffc35c;--info:#7cc4ff}
+@media (prefers-color-scheme: light){:root{--bg:#fafbf7;--fg:#151a12;--mute:#5d6858;--acc:#3c7a00;--card:#fff;--line:#dfe5d8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--acc)}code,pre,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
+header.top,main{max-width:1060px;margin:0 auto;padding:0 16px}
+header.top{display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:6px;gap:12px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:20px;text-decoration:none;color:var(--fg)}.brand span{color:var(--acc)}
+nav a{margin-left:16px;text-decoration:none}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:28px 0 10px}
+.lede{color:var(--mute);font-size:18px;max-width:760px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;white-space:pre}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+textarea{width:100%;min-height:340px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
+.out{min-height:340px;max-height:560px;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,select{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button.primary{background:var(--acc);color:#0b0d0a;border-color:var(--acc);font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--mute);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.sev-error{color:var(--err)}.sev-warning{color:var(--warn)}.sev-info{color:var(--info)}
+.tablewrap{overflow-x:auto}
+`;
+
+async function layout({ title, description, path = '/' }, body, script = '') {
+  const [site, pit] = await Promise.all([siteFooter(), pitWorldFooter()]);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${h(title)}</title>
+<meta name="description" content="${h(description)}">
+<link rel="canonical" href="${h(SITE.replace(/\/$/, '') + path)}">
+<meta property="og:title" content="${h(title)}">
+<meta property="og:description" content="${h(description)}">
+<meta property="og:site_name" content="dbml.db">
+<meta name="theme-color" content="#0b0d0a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0d0a'/%3E%3Cpath d='M14 18h36v8H14zm0 14h16v14H14zm20 0h16v14H34z' fill='%23a6ff1a'/%3E%3C/svg%3E">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'dbml.db', url: SITE, applicationCategory: 'DeveloperApplication', description, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, publisher: { '@type': 'Organization', name: 'Profullstack, Inc.', url: 'https://profullstack.com/' } })}</script>
+<style>${CSS}</style>
+<script type="module" data-webmcp src="https://cdn.jsdelivr.net/npm/@profullstack/webmcp@0.2.1/src/embed.js" data-mcp="/mcp" data-pages='{"home":"/","docs":"/docs"}'></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/#playground">Playground</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
+<main>${body}</main>
+${site}
+${pit}
+${script}
+</body>
+</html>`;
+}
+
+export const SAMPLE = `Project shop {
+  database_type: 'PostgreSQL'
+}
+
+Table users {
+  id integer [pk, increment]
+  email varchar [unique, not null]
+  created_at timestamp [default: \`now()\`]
+}
+
+Table orders {
+  id bigint [pk]
+  user_id integer [ref: > users.id]
+  total float
+  status order_status
+  created_at timestamp
+}
+
+Table order_items {
+  order_id bigint [ref: > orders.id]
+  product_id integer
+  qty integer [not null, default: 1]
+}
+
+Enum order_status {
+  pending
+  paid
+  shipped
+}
+`;
+
+const PLAYGROUND_JS = `<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const out = $('#out');
+  const call = async (path, body) => {
+    out.textContent = '...';
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      out.textContent = j.sql || (path.endsWith('format') && j.dbml) || (path.endsWith('sql-to-dbml') && j.dbml) || JSON.stringify(j, null, 2);
+    } catch (e) { out.textContent = 'request failed: ' + e.message; }
+  };
+  const src = () => $('#src').value;
+  document.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => {
+    const op = b.dataset.do;
+    if (op === 'to-sql') return call('/api/v1/dbml-to-sql', { dbml: src(), dialect: $('#dialect').value });
+    if (op === 'from-sql') return call('/api/v1/sql-to-dbml', { sql: src(), dialect: $('#dialect').value === 'oracle' ? 'oracle' : $('#dialect').value });
+    call('/api/v1/' + op, { dbml: src() });
+  }));
+})();
+</script>`;
+
+export async function homePage() {
+  const body = `
+<h1>DBML for AI agents</h1>
+<p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
+
+<div class="cards">
+  <div class="card"><h3>Validate + parse</h3><p>Syntax and semantic errors with line/column, or a JSON model of every table, column, index, ref and enum.</p></div>
+  <div class="card"><h3>Review</h3><p>${RULES.length} deterministic checks: missing primary keys, unindexed and nullable foreign keys, type mismatches, naming drift, reserved words and more. Score 0-100.</p></div>
+  <div class="card"><h3>Convert</h3><p>DBML to ${SQL_EXPORT_DIALECTS.join(', ')} DDL. SQL (${SQL_IMPORT_DIALECTS.filter((d) => d !== 'json').join(', ')}) back to DBML.</p></div>
+  <div class="card"><h3>MCP</h3><p>Streamable HTTP at <code>${h(SITE)}mcp</code>: ${TOOL_NAMES.length} tools, same answers as the API.</p></div>
+</div>
+
+<h2 id="playground">Playground</h2>
+<div class="grid">
+  <div>
+    <textarea id="src" spellcheck="false" aria-label="DBML or SQL input">${h(SAMPLE)}</textarea>
+    <div class="bar">
+      <button class="primary" data-do="review">Review</button>
+      <button data-do="validate">Validate</button>
+      <button data-do="summary">Summary</button>
+      <button data-do="parse">Parse</button>
+      <button data-do="format">Format</button>
+      <select id="dialect" aria-label="SQL dialect">${SQL_EXPORT_DIALECTS.map((d) => `<option>${d}</option>`).join('')}</select>
+      <button data-do="to-sql">DBML &rarr; SQL</button>
+      <button data-do="from-sql">SQL &rarr; DBML</button>
+    </div>
+  </div>
+  <pre id="out" class="out" aria-live="polite">Press Review.</pre>
+</div>
+
+<h2>Connect an agent</h2>
+<pre>{
+  "mcpServers": {
+    "dbml": { "type": "http", "url": "${h(SITE)}mcp" }
+  }
+}</pre>
+<pre>claude mcp add --transport http dbml ${h(SITE)}mcp</pre>
+<pre>curl -s ${h(SITE)}api/v1/review -H 'content-type: application/json' \\
+  -d '{"dbml":"Table users { id int [pk]\\n email varchar }"}'</pre>
+<p>Full reference: <a href="/docs">docs</a> · <a href="/llms.txt">llms.txt</a> · CLI <code>npm i -g @profullstack/dbml</code></p>
+`;
+  return layout({ title: 'dbml.db: DBML API + MCP for AI agents', description: 'Validate, parse, review and convert DBML database schemas over an HTTP API, MCP server and CLI. Built for AI agents.' }, body, PLAYGROUND_JS);
+}
+
+export async function docsPage() {
+  const endpoint = (method, path, req, res) => `<tr><td><code>${method} ${path}</code></td><td>${req}</td><td>${res}</td></tr>`;
+  const body = `
+<h1>Docs</h1>
+<p class="lede">Every surface answers the same way. POST JSON, or send the schema as a raw text body (<code>--data-binary @schema.dbml</code>) with options in the query string. Inputs up to 512 KiB. Version ${h(VERSION)}.</p>
+
+<h2 id="api">HTTP API</h2>
+<div class="tablewrap"><table>
+<tr><th>Endpoint</th><th>Body</th><th>Answer</th></tr>
+${endpoint('POST', '/api/v1/validate', '<code>{dbml}</code>', '<code>{valid, errors[]}</code> (always 200)')}
+${endpoint('POST', '/api/v1/parse', '<code>{dbml}</code>', '<code>{valid, errors, model}</code>')}
+${endpoint('POST', '/api/v1/summary', '<code>{dbml}</code>', '<code>{valid, summary:{counts, tables, refs, enums, text}}</code>')}
+${endpoint('POST', '/api/v1/review', '<code>{dbml, rules?}</code>', '<code>{valid, score, counts, findings[]}</code>')}
+${endpoint('POST', '/api/v1/format', '<code>{dbml}</code>', '<code>{ok, dbml}</code>')}
+${endpoint('POST', '/api/v1/dbml-to-sql', `<code>{dbml, dialect}</code> ${SQL_EXPORT_DIALECTS.join(' | ')}`, '<code>{ok, dialect, sql}</code>')}
+${endpoint('POST', '/api/v1/sql-to-dbml', `<code>{sql, dialect}</code> ${SQL_IMPORT_DIALECTS.join(' | ')}`, '<code>{ok, dialect, dbml}</code>')}
+${endpoint('POST', '/api/v1/convert', '<code>{from, to, input}</code>, one side <code>dbml</code>', '<code>{ok, sql | dbml}</code>')}
+${endpoint('GET', '/api/v1/rules', '', 'review rules')}
+${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
+</table></div>
+<p>An invalid schema answers <code>422</code> with <code>errors: [{message, line, column, end_line, end_column, code}]</code>. A bad request (missing field, unknown dialect) answers <code>400</code>.</p>
+<pre>curl -s ${h(SITE)}api/v1/dbml-to-sql?dialect=mysql --data-binary @schema.dbml -H 'content-type: text/plain'</pre>
+
+<h2 id="mcp">MCP server</h2>
+<p>Streamable HTTP (stateless, JSON responses) at <code>${h(SITE)}mcp</code>. No key. Tools:</p>
+<ul>${TOOL_NAMES.map((t) => `<li><code>${t}</code></li>`).join('')}</ul>
+<pre>claude mcp add --transport http dbml ${h(SITE)}mcp</pre>
+<p>Over stdio (for clients without HTTP transport): <code>npx -y @profullstack/dbml mcp</code>. It proxies to this server.</p>
+
+<h2 id="cli">CLI</h2>
+<pre>npm i -g @profullstack/dbml
+dbml validate schema.dbml
+dbml review schema.dbml            # exits 1 when there are errors
+dbml to-sql schema.dbml --dialect mysql > schema.sql
+dbml from-sql dump.sql --dialect postgres > schema.dbml
+dbml summary schema.dbml
+cat schema.dbml | dbml format -
+dbml mcp                           # MCP over stdio</pre>
+<p>Set <code>DBML_API</code> to use another server.</p>
+
+<h2 id="rules">Review rules</h2>
+<div class="tablewrap"><table><tr><th>Rule</th><th>Severity</th><th>What it means</th></tr>
+${RULES.map((r) => `<tr><td><code>${r.id}</code></td><td class="sev-${r.severity}">${r.severity}</td><td>${h(r.description)}</td></tr>`).join('\n')}
+</table></div>
+<p>Score: 100 minus a weighted penalty (error 15, warning 5, info 1), scaled by schema size. The review is deterministic: no AI model is called.</p>
+
+<h2 id="syntax">DBML cheat sheet</h2>
+<pre>${h(SYNTAX)}</pre>
+
+<h2 id="limits">Limits and pricing</h2>
+<p>Free: ${h(process.env.RATE_LIMIT_PER_MIN || 60)} requests a minute per caller. Over that, the answer is a <code>429</code>${process.env.COINPAY_X402_KEY ? ', or a <code>402</code> offering a $1 day pass (x402 USDC or CoinPay checkout)' : ''}.</p>
+
+<h2 id="credits">Credits</h2>
+<p>Parsing and SQL conversion use <a href="https://github.com/holistics/dbml">@dbml/core</a> by Holistics (Apache-2.0). DBML is their language; this is an independent service by <a href="https://profullstack.com/">Profullstack, Inc.</a> Source: <a href="https://github.com/profullstack/dbml.db">github.com/profullstack/dbml.db</a>.</p>
+`;
+  return layout({ title: 'dbml.db docs: API, MCP tools, CLI, review rules', description: 'Reference for the dbml.db HTTP API, MCP tools, CLI and DBML review rules.', path: '/docs' }, body);
+}

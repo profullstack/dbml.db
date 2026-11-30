@@ -1,0 +1,9 @@
+dbml.db
+Copyright (c) 2026 Profullstack, Inc.
+
+This product depends on @dbml/core (https://github.com/holistics/dbml),
+Copyright (c) Holistics Software, licensed under the Apache License, Version 2.0.
+You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+
+@dbml/core is used unmodified as an npm dependency. DBML and dbdiagram are
+projects of Holistics; dbml.db is not affiliated with or endorsed by Holistics.
