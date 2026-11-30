@@ -7,7 +7,8 @@
 #
 # Secrets (only for the paid tier; the free tier needs none) come from the
 # logicsrc vault profullstack/dbml-db--prod and are sealed to each holder:
-#   c0mpute apps secrets set <app_id> COINPAY_X402_KEY=... CRAWL_PAY_TO=...
+#   c0mpute apps secrets set dbml-db COINPAY_X402_KEY=... CRAWL_PAY_TO=...
+# (by app NAME: secrets set under the app id are never sealed by a deploy)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -21,5 +22,6 @@ exec c0mpute apps deploy . \
   --memory-mb 256 \
   --cpus 0.5 \
   --replicas 2 \
+  --wait-secs 240 \
   --host "$VIENNA2" \
   --host "$DEV2"
