@@ -3,7 +3,7 @@
  * the person has asked stays on the page, newest first, rendered on the
  * server, so nothing depends on remembering what happened last time.
  */
-import { SITE } from './pages.js';
+import { SITE, freeText } from './pages.js';
 
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 export const dollars = (cents) => `$${(Math.max(0, cents) / 100).toFixed(2)}`;
@@ -168,6 +168,7 @@ ${topups ? `
 export function askSignedOut() {
   const body = `<h1>Ask the DBA agent</h1>
 <p>Ask anything about your database schema in plain words. The AI DBA agent answers from an exact check of your schema, so table names, findings and SQL are real, not guesses.</p>
+<p class="who"><strong>${h(freeText())}.</strong> No card, no wallet: just get your link and ask.</p>
 <p>You need a personal link: it signs you in by itself, no password. Get one here, then bookmark the page it opens.</p>
 <form id="signup">
   <label for="name">Your name (optional)</label>
