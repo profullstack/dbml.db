@@ -257,6 +257,11 @@ const priceText = () => {
   const c = Number(process.env.ASK_PRICE_CENTS || 5);
   return c < 100 ? `${c} cents` : `$${(c / 100).toFixed(2)}`;
 };
+/** "10 free questions a day, then 5 cents per answer" (ASK_FREE_PER_DAY, ASK_PRICE_CENTS). */
+export const freeText = () => {
+  const n = Math.max(0, Math.trunc(Number(process.env.ASK_FREE_PER_DAY ?? 10)));
+  return n ? `${n} free questions a day, then ${priceText()} per answer` : `${priceText()} per answer`;
+};
 
 export async function homePage() {
   const body = `
@@ -294,7 +299,7 @@ export async function homePage() {
 
 <section class="dba" id="dba">
 <h2 style="margin-top:0">Ask the DBA agent</h2>
-<p>Ask about the schema in the playground above: what is wrong with it, how to index it, how to migrate it, the SQL for your database. ${h(priceText())} per answer; a failed answer is free.</p>
+<p>Ask about the schema in the playground above: what is wrong with it, how to index it, how to migrate it, the SQL for your database. <strong>${h(freeText())}</strong>; a failed answer is free.</p>
 <p class="who" id="dbawho">Checking your account...</p>
 <textarea id="dbaq" aria-label="Your question for the DBA agent" placeholder="e.g. What would you change before this goes to production on PostgreSQL?"></textarea>
 <div class="bar">
