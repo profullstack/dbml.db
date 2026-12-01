@@ -18,7 +18,7 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { getCookie, setCookie } from 'hono/cookie';
 import { CoinPay, readWebhook, verifyWebhook } from '@profullstack/coinpay-onboard';
-import { PRICE_CENTS, startAsk } from './ask.js';
+import { FREE_PER_DAY, PRICE_CENTS, freeLeft, startAsk } from './ask.js';
 import { askPage, askSignedOut } from './askpage.js';
 import { SITE } from './pages.js';
 import {
@@ -59,8 +59,14 @@ async function settleIfPaid(sessionId) {
   return false;
 }
 
+/** The caller's IP: the first X-Forwarded-For hop (pit.world relay + c0mpute gateway). */
+const ipOf = (c) => (c.req.header('x-forwarded-for') || '').split(',')[0].trim() || null;
+
 function renderFor(c, account, notice = '') {
-  return c.html(askPage({ account, questions: history(account.id), priceCents: PRICE_CENTS(), notice, topups: coinpayReady() }));
+  return c.html(askPage({
+    account, questions: history(account.id), priceCents: PRICE_CENTS(), notice, topups: coinpayReady(),
+    freeLeft: freeLeft(account, ipOf(c)), freePerDay: FREE_PER_DAY(),
+  }));
 }
 
 function adminOk(c) {
@@ -133,7 +139,7 @@ export function mountAsk(app) {
     } catch {
       return c.json({ error: 'Something went wrong sending the question. Please try again.' }, 400);
     }
-    const r = startAsk(account, body?.question, body?.schema);
+    const r = startAsk(account, body?.question, body?.schema, { ip: ipOf(c) });
     if (r.error) return c.json({ error: r.error }, r.status);
     const { id } = r;
     return c.json({ id, status: 'working' }, 202);

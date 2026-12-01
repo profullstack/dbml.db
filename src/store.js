@@ -68,6 +68,15 @@ export function openStore(path = process.env.DB_PATH || './data/dbml.db') {
       UNIQUE (reason, ref)
     );
   `);
+  // Free daily questions (ASK_FREE_PER_DAY): which questions were free, and from what IP.
+  for (const col of ['free INTEGER NOT NULL DEFAULT 0', 'ip TEXT']) {
+    try {
+      db.exec(`ALTER TABLE questions ADD COLUMN ${col}`);
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e?.message))) throw e;
+    }
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS questions_free_ip ON questions(ip, created_at) WHERE free = 1`);
   // A question still "working" when the process starts died with the last
   // process. It was never charged; say so plainly.
   db.prepare(`UPDATE questions SET status = 'failed', error = ?, finished_at = ? WHERE status = 'working'`)
@@ -157,11 +166,26 @@ export function workingQuestion(accountId) {
   return store().prepare(`SELECT id FROM questions WHERE account_id = ? AND status = 'working'`).get(accountId) || null;
 }
 
-export function startQuestion(accountId, question, schemaText) {
+/** Start of the current UTC day, in ms: free questions reset at midnight UTC. */
+export const utcDayStart = (now = Date.now()) => now - (now % 86_400_000);
+
+/** Free questions used today (failed ones give the question back), by account and by IP. */
+export function freeUsedToday(accountId, ip, now = Date.now()) {
+  const since = utcDayStart(now);
+  const d = store();
+  const byAccount = d.prepare(`SELECT COUNT(*) AS n FROM questions WHERE account_id = ? AND free = 1 AND status != 'failed' AND created_at >= ?`)
+    .get(accountId, since).n;
+  const byIp = ip
+    ? d.prepare(`SELECT COUNT(*) AS n FROM questions WHERE ip = ? AND free = 1 AND status != 'failed' AND created_at >= ?`).get(ip, since).n
+    : 0;
+  return { byAccount, byIp };
+}
+
+export function startQuestion(accountId, question, schemaText, { free = false, ip = null } = {}) {
   const id = randomUUID();
   tx((d) => {
-    d.prepare(`INSERT INTO questions (id, account_id, question, schema_text, status, created_at) VALUES (?,?,?,?, 'working', ?)`)
-      .run(id, accountId, question, schemaText || null, Date.now());
+    d.prepare(`INSERT INTO questions (id, account_id, question, schema_text, status, created_at, free, ip) VALUES (?,?,?,?, 'working', ?, ?, ?)`)
+      .run(id, accountId, question, schemaText || null, Date.now(), free ? 1 : 0, ip || null);
     if (schemaText && schemaText.trim()) d.prepare(`UPDATE accounts SET last_schema = ? WHERE id = ?`).run(schemaText, accountId);
   });
   return id;

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
   fromSql, format, InputError, parse, review, RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS, summarize, toSql, validate,
 } from './dbml.js';
-import { PRICE_CENTS, startAsk } from './ask.js';
+import { FREE_PER_DAY, PRICE_CENTS, startAsk } from './ask.js';
 import { accountByToken, getAccount, getQuestion } from './store.js';
 import { SYNTAX } from './syntax.js';
 import { VERSION } from './version.js';
@@ -104,7 +104,7 @@ export function buildMcpServer({ token = null } = {}) {
   }, run(() => SYNTAX));
 
   server.registerTool('ask_dba', {
-    description: `Ask the DBA agent a database question about a schema (DBML or SQL DDL): what is wrong, how to index, how to migrate, SQL for a dialect. The answer is written by an AI model given the review engine's exact findings and SQL, with that exact output appended. Paid: ${PRICE_CENTS()} cents per answer from the token's prepaid balance; failures are free. An answer usually takes 30-90 s: this returns within wait_seconds (max 12, the gateway closes longer requests) with status "working" and an id; call ask_dba_result with that id every 5-10 s until status is "answered" or "failed".`,
+    description: `Ask the DBA agent a database question about a schema (DBML or SQL DDL): what is wrong, how to index, how to migrate, SQL for a dialect. The answer is written by an AI model given the review engine's exact findings and SQL, with that exact output appended. The first ${FREE_PER_DAY()} answers each UTC day are free; after that ${PRICE_CENTS()} cents per answer from the token's prepaid balance; failures are free. An answer usually takes 30-90 s: this returns within wait_seconds (max 12, the gateway closes longer requests) with status "working" and an id; call ask_dba_result with that id every 5-10 s until status is "answered" or "failed".`,
     inputSchema: {
       question: z.string().describe('The question, in plain words'),
       schema: z.string().optional().describe('DBML or SQL CREATE TABLE statements'),

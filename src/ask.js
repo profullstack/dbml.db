@@ -12,9 +12,19 @@
  */
 import { createAiProviders } from '@profullstack/ai-providers';
 import { fromSql, review, summarize, toSql, validate } from './dbml.js';
-import { failQuestion, finishQuestion, startQuestion, workingQuestion } from './store.js';
+import { failQuestion, finishQuestion, freeUsedToday, startQuestion, workingQuestion } from './store.js';
 
 export const PRICE_CENTS = () => Number(process.env.ASK_PRICE_CENTS || 5);
+/** Free questions per account per UTC day (also capped per IP, so new signups do not reset it). */
+export const FREE_PER_DAY = () => Math.max(0, Math.trunc(Number(process.env.ASK_FREE_PER_DAY ?? 10)));
+
+/** Free questions this account may still ask today, from this IP. */
+export function freeLeft(account, ip) {
+  const per = FREE_PER_DAY();
+  if (!per || !account) return 0;
+  const { byAccount, byIp } = freeUsedToday(account.id, ip);
+  return Math.max(0, per - Math.max(byAccount, byIp));
+}
 const MAX_QUESTION = 4000;
 const MAX_SCHEMA = 200 * 1024;
 
@@ -276,15 +286,26 @@ export async function runAsk(questionId, question, schemaText, priceCents = PRIC
  * Start a question for an account: the checks every surface (page, API, MCP)
  * shares. Returns {id} or {error, status}. The answer runs in the background.
  */
-export function startAsk(account, question, schema) {
+export function startAsk(account, question, schema, { ip = null } = {}) {
   const q = String(question ?? '');
   const s = schema == null ? '' : String(schema);
   const bad = checkAskInput(q, s);
   if (bad) return { error: bad, status: 400 };
-  const price = PRICE_CENTS();
-  if (account.balance_cents < price) return { error: 'Your balance is too low to ask. Please add money first. You were not charged.', status: 402 };
   if (workingQuestion(account.id)) return { error: 'Still working on your last question. Please wait for it to finish.', status: 409 };
-  const id = startQuestion(account.id, q.trim(), s);
+  // The first FREE_PER_DAY questions each UTC day are free (c0mpute only: a
+  // free question never reaches a paid provider); after that, the usual price.
+  const free = freeLeft(account, ip) > 0;
+  const price = free ? 0 : PRICE_CENTS();
+  if (!free && account.balance_cents < price) {
+    const per = FREE_PER_DAY();
+    return {
+      error: per
+        ? `You have used your ${per} free questions for today. Add money to ask more now, or come back tomorrow (free questions reset at midnight UTC). You were not charged.`
+        : 'Your balance is too low to ask. Please add money first. You were not charged.',
+      status: 402,
+    };
+  }
+  const id = startQuestion(account.id, q.trim(), s, { free, ip });
   const done = runAsk(id, q, s, price);
-  return { id, done };
+  return { id, done, free };
 }
