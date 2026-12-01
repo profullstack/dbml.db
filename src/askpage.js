@@ -132,10 +132,15 @@ const JS = `<script>
 })();
 </script>`;
 
-export function askPage({ account, questions, priceCents, notice = '', topups = true }) {
-  const low = account.balance_cents < priceCents;
+export function askPage({ account, questions, priceCents, notice = '', topups = true, freeLeft = 0, freePerDay = 0 }) {
+  const low = freeLeft <= 0 && account.balance_cents < priceCents;
+  const free = freePerDay
+    ? freeLeft > 0
+      ? ` <strong>Free questions left today: ${freeLeft} of ${freePerDay}.</strong> After that, each question costs ${priceWords(priceCents)}.`
+      : ` You have used your ${freePerDay} free questions for today (they come back at midnight UTC). Each question now costs ${priceWords(priceCents)}.`
+    : ` Each question costs ${priceWords(priceCents)}.`;
   const body = `
-<div class="who" role="status">You are signed in as <strong>${h(account.name)}</strong>. Balance: <strong>${dollars(account.balance_cents)}</strong>. Each question costs ${priceWords(priceCents)}.${low ? ' <span class="low">Your balance is too low to ask. Add money below.</span>' : ''}</div>
+<div class="who" role="status">You are signed in as <strong>${h(account.name)}</strong>. Balance: <strong>${dollars(account.balance_cents)}</strong>.${free}${low ? ' <span class="low">Your balance is too low to ask. Add money below, or come back tomorrow.</span>' : ''}</div>
 ${notice ? `<div class="status good" style="display:block">${h(notice)}</div>` : ''}
 <h1>Ask the DBA agent</h1>
 <form id="askform">

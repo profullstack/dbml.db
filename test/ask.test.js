@@ -7,6 +7,8 @@ process.env.ASK_RETRY_DELAY_MS = '0';
 process.env.ADMIN_KEY = 'test-admin-key-123456';
 process.env.COINPAY_WEBHOOK_SECRET = 'whsec_test';
 process.env.COINPAY_API_KEY = 'cp_test';
+// These tests cover the paid path; the free daily allowance is in free.test.js.
+process.env.ASK_FREE_PER_DAY = '0';
 
 const { app } = await import('../src/app.js');
 const { setAi, ground, readSchema, buildPrompt, dialectIn } = await import('../src/ask.js');
