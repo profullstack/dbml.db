@@ -29,6 +29,17 @@ export const diagram = (dbml: string) => json<DiagramResult>('/api/v1/diagram', 
   body: JSON.stringify({ dbml }),
 });
 
+// Import/Export SQL go through the server so the browser never downloads
+// @dbml/core's SQL parsers (~15 MB, too slow through the gateway).
+export const sqlToDbml = (sql: string, dialect: string) => json<{ ok?: boolean; dbml?: string; error?: string }>('/api/v1/sql-to-dbml', {
+  method: 'POST',
+  body: JSON.stringify({ sql, dialect }),
+});
+export const dbmlToSql = (dbml: string, dialect: string) => json<{ ok?: boolean; sql?: string; error?: string }>('/api/v1/dbml-to-sql', {
+  method: 'POST',
+  body: JSON.stringify({ dbml, dialect }),
+});
+
 export interface Account { id: string; name?: string; balance_cents: number; price_cents: number; free_left?: number; free_per_day?: number }
 export const me = async (): Promise<Account | null> => {
   try { return await json<Account>('/api/me'); } catch { return null; }

@@ -181,12 +181,11 @@ import {
 import {
   PhClipboardText, PhCheck, PhUploadSimple, PhDownloadSimple,
 } from '@phosphor-icons/vue';
-import { Parser, ModelExporter } from '@dbml/core';
 import { useParserStore } from '@/stores/parserStore';
 import { setupDbmlServices } from '@/components/editor/dbml_services';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUserStore, OutputTabId } from '@/stores/userStore';
-import { AGENT_NAME, pendingQuestion } from '@/services/dbmldb';
+import { AGENT_NAME, pendingQuestion, dbmlToSql } from '@/services/dbmldb';
 import { Filepath } from '@dbml/parse';
 import SplitPanel from '@/components/SplitPanel.vue';
 import FilesPane from '@/components/panes/files/FilesPane.vue';
@@ -222,14 +221,11 @@ function askAgent () {
   headerQuestion.value = '';
 }
 
-function exportSql (format: ExportFormat) {
+async function exportSql (format: ExportFormat) {
   try {
-    const filepath = Filepath.fromUri(monaco.Uri.file(project.currentFile).toString());
-    const rawDb = parser.compiler.parse.rawDb(filepath);
-    if (!rawDb) return;
-    const database = Parser.parseJSONToDatabase(rawDb as any);
-    const sql = ModelExporter.export(database.normalize(), format);
-    const blob = new Blob([sql], { type: 'text/plain' });
+    const r = await dbmlToSql(project.currentContent, format);
+    if (!r.sql) throw new Error(r.error || 'export failed');
+    const blob = new Blob([r.sql], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -238,6 +234,7 @@ function exportSql (format: ExportFormat) {
     URL.revokeObjectURL(url);
   } catch (e) {
     logger.warn('Export SQL failed:', e);
+    window.alert(`Export SQL failed: ${(e as Error).message}`);
   }
 }
 
