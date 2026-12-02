@@ -19,7 +19,13 @@ async function json<T> (path: string, init: RequestInit = {}): Promise<T> {
     },
   });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((body as { error?: string }).error || `HTTP ${r.status}`);
+  if (!r.ok) {
+    // Say what went wrong (the API's errors[] carry line/column), never just "HTTP 422".
+    const b = body as { error?: string; hint?: string; errors?: { message: string; line?: number | null; column?: number | null }[] };
+    const e = b.errors?.[0];
+    const where = e?.line ? `Line ${e.line}${e.column ? `:${e.column}` : ''}: ` : '';
+    throw new Error(b.error || (e ? `${where}${e.message}${b.hint ? ` (${b.hint})` : ''}` : `HTTP ${r.status}`));
+  }
   return body as T;
 }
 
