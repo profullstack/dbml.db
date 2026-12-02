@@ -21,7 +21,7 @@
         >All my questions and answers</a>
       </template>
       <template v-else-if="checked">
-        You need a personal link to ask: it is your sign-in, no password.
+        Sign in to ask: with CoinPay (works on any device), or get a personal link (no account, the link is your sign-in).
       </template>
       <template v-else>
         Checking your account...
@@ -32,8 +32,14 @@
       v-if="checked && !account"
       class="flex gap-2"
     >
+      <a
+        :href="`${SITE}/signin?next=${encodeURIComponent('/playground/')}`"
+        class="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 no-underline"
+      >
+        Sign in with CoinPay
+      </a>
       <button
-        class="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700"
+        class="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-xs font-semibold cursor-pointer hover:bg-gray-50"
         @click="getLink"
       >
         Get a personal link

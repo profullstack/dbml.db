@@ -76,6 +76,21 @@ export function openStore(path = process.env.DB_PATH || './data/dbml.db') {
       if (!/duplicate column/i.test(String(e?.message))) throw e;
     }
   }
+  // Sign in with CoinPay: accounts bind to the CoinPay `sub` only, never the email (CoinPay never verifies it).
+  try {
+    db.exec(`ALTER TABLE accounts ADD COLUMN coinpay_sub TEXT`);
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e?.message))) throw e;
+  }
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS accounts_coinpay_sub ON accounts(coinpay_sub) WHERE coinpay_sub IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id),
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id);
+  `);
   db.exec(`CREATE INDEX IF NOT EXISTS questions_free_ip ON questions(ip, created_at) WHERE free = 1`);
   // A question still "working" when the process starts died with the last
   // process. It was never charged; say so plainly.
@@ -143,13 +158,55 @@ export function grantCredit(id, cents, ref = randomUUID()) {
 }
 
 export function getAccount(id) {
-  return store().prepare(`SELECT id, name, balance_cents, last_schema, created_at, token_issued_at, token_hash IS NOT NULL AS has_link FROM accounts WHERE id = ?`).get(id) || null;
+  return store().prepare(`SELECT id, name, balance_cents, last_schema, created_at, token_issued_at, token_hash IS NOT NULL AS has_link, coinpay_sub IS NOT NULL AS has_coinpay FROM accounts WHERE id = ?`).get(id) || null;
 }
 
 export function accountByToken(token) {
   if (!token || typeof token !== 'string' || token.length < 20) return null;
-  const row = store().prepare(`SELECT id FROM accounts WHERE token_hash = ?`).get(hashToken(token));
+  const h = hashToken(token);
+  const row = store().prepare(`SELECT id FROM accounts WHERE token_hash = ?`).get(h)
+    || store().prepare(`SELECT account_id AS id FROM sessions WHERE token_hash = ?`).get(h);
   return row ? getAccount(row.id) : null;
+}
+
+/** A browser session (separate from the personal link, so signing in elsewhere never rotates the link). */
+export function createSession(accountId) {
+  const token = newToken();
+  store().prepare(`INSERT INTO sessions (token_hash, account_id, created_at) VALUES (?,?,?)`).run(hashToken(token), accountId, Date.now());
+  return token;
+}
+
+/** Sign out: drops a session token. A personal-link token is left alone (only the cookie goes). */
+export function deleteSession(token) {
+  if (!token) return false;
+  return store().prepare(`DELETE FROM sessions WHERE token_hash = ?`).run(hashToken(token)).changes > 0;
+}
+
+export function accountBySub(sub) {
+  if (!sub) return null;
+  const row = store().prepare(`SELECT id FROM accounts WHERE coinpay_sub = ?`).get(String(sub));
+  return row ? getAccount(row.id) : null;
+}
+
+/** First CoinPay sign-in: a new account bound to the sub, no personal link. */
+export function createCoinpayAccount(sub, name, creditCents = 0) {
+  const id = randomUUID();
+  tx((d) => {
+    d.prepare(`INSERT INTO accounts (id, name, token_hash, balance_cents, created_at, coinpay_sub) VALUES (?,?,NULL,0,?,?)`)
+      .run(id, String(name || 'dbml.db user').slice(0, 80), Date.now(), String(sub));
+    if (creditCents > 0) applyLedger(d, id, creditCents, 'grant', `create:${id}`);
+  });
+  return getAccount(id);
+}
+
+/** Link CoinPay to the account the browser is already signed in to. False if either side is taken. */
+export function linkSub(accountId, sub) {
+  try {
+    return store().prepare(`UPDATE accounts SET coinpay_sub = ? WHERE id = ? AND coinpay_sub IS NULL`).run(String(sub), accountId).changes > 0;
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e?.message))) return false;
+    throw e;
+  }
 }
 
 export function listAccounts() {

@@ -12,17 +12,27 @@
  *   POST /hooks/coinpay      CoinPay webhook (signed): credits paid top-ups
  *   /admin/api/*             operator API, Authorization: Bearer $ADMIN_KEY
  *
+ *   GET  /signin             -> Sign in with CoinPay (also signup: first sign-in makes the account)
+ *   GET  /auth/coinpay       start CoinPay OAuth 2.1 (PKCE); /auth/coinpay/callback finishes it
+ *   GET|POST /signout        drop this browser's session
+ *
+ * CoinPay accounts bind by `sub` only, never by email (CoinPay never verifies it).
+ * Passwords and password resets live at CoinPay; dbml.db stores none.
+ *
  * Auth for a person is the personal token: in the link, a cookie, or a Bearer
  * header. Only its SHA-256 is stored.
  */
 import { timingSafeEqual, createHash } from 'node:crypto';
-import { getCookie, setCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import {
+  exchangeCoinPayCode, fetchCoinPayUserinfo, generateCoinPayPkcePair, generateCoinPayState, getCoinPayAuthorizeUrl, validateCoinPayState,
+} from '@profullstack/stack/coinpay';
 import { CoinPay, readWebhook, verifyWebhook } from '@profullstack/coinpay-onboard';
 import { FREE_PER_DAY, PRICE_CENTS, freeLeft, startAsk } from './ask.js';
 import { askPage, askSignedOut } from './askpage.js';
 import { SITE } from './pages.js';
 import {
-  accountByToken, costReport, createAccount, createTopup, creditTopup, getAccount, getQuestion, grantCredit,
+  accountBySub, accountByToken, costReport, createAccount, createCoinpayAccount, createSession, deleteSession, linkSub, createTopup, creditTopup, getAccount, getQuestion, grantCredit,
   backupBytes, history, listAccounts, pendingTopups, reissueToken, revokeToken, startQuestion, topupBySession, workingQuestion,
 } from './store.js';
 
@@ -39,6 +49,16 @@ const me = (c) => accountByToken(tokenFrom(c));
 function remember(c, token) {
   setCookie(c, COOKIE, token, { path: '/', httpOnly: true, secure: SITE.startsWith('https:'), sameSite: 'Lax', maxAge: 400 * 86400 });
 }
+
+/* ---------------------------------------------------- sign in with CoinPay -- */
+
+const STATE_COOKIE = 'dbml_oauth';
+const oauthReady = () => !!(process.env.COINPAY_OAUTH_CLIENT_ID && process.env.COINPAY_OAUTH_CLIENT_SECRET);
+const oauthIssuer = () => (process.env.COINPAY_OAUTH_ISSUER || 'https://coinpayportal.com').replace(/\/$/, '');
+const redirectUri = () => `${SITE}auth/coinpay/callback`;
+/** Only same-site paths, so `next` can never send someone off-site. */
+const safeNext = (n) => (typeof n === 'string' && /^\/(?!\/)[^\s\\]*$/.test(n) ? n : '/playground/');
+const withParam = (path, k, v) => `${path}${path.includes('?') ? '&' : '?'}${k}=${encodeURIComponent(v)}`;
 
 const coinpayReady = () => !!(process.env.COINPAY_API_KEY && process.env.COINPAY_WEBHOOK_SECRET);
 const coinpay = () => new CoinPay({
@@ -93,6 +113,73 @@ function signupAllowed(c) {
   return true;
 }
 
+export function mountAuth(app, { fetch: fetchImpl } = {}) {
+  app.get('/signin', (c) => c.redirect(`/auth/coinpay?next=${encodeURIComponent(safeNext(c.req.query('next')))}`, 302));
+
+  app.get('/auth/coinpay', (c) => {
+    const next = safeNext(c.req.query('next'));
+    if (!oauthReady()) return c.redirect(withParam(next, 'signin_error', 'Sign-in with CoinPay is not set up yet.'), 302);
+    const state = generateCoinPayState();
+    const { codeVerifier, codeChallenge } = generateCoinPayPkcePair();
+    setCookie(c, STATE_COOKIE, Buffer.from(JSON.stringify({ state, codeVerifier, next })).toString('base64url'), {
+      path: '/auth/coinpay', httpOnly: true, secure: SITE.startsWith('https:'), sameSite: 'Lax', maxAge: 600,
+    });
+    c.header('cache-control', 'no-store');
+    return c.redirect(getCoinPayAuthorizeUrl({
+      clientId: process.env.COINPAY_OAUTH_CLIENT_ID, redirectUri: redirectUri(), state, codeChallenge,
+      issuer: oauthIssuer(), scopes: ['openid', 'profile'],
+    }), 302);
+  });
+
+  app.get('/auth/coinpay/callback', async (c) => {
+    let saved = {};
+    try { saved = JSON.parse(Buffer.from(getCookie(c, STATE_COOKIE) || '', 'base64url').toString()); } catch { saved = {}; }
+    deleteCookie(c, STATE_COOKIE, { path: '/auth/coinpay' });
+    c.header('cache-control', 'no-store');
+    const next = safeNext(saved.next);
+    const fail = (msg) => c.redirect(withParam(next, 'signin_error', msg), 302);
+    if (!oauthReady()) return fail('Sign-in with CoinPay is not set up yet.');
+    if (c.req.query('error')) return fail('CoinPay sign-in was cancelled.');
+    const code = c.req.query('code');
+    if (!code || !validateCoinPayState(c.req.query('state'), saved.state)) return fail('That sign-in link expired. Please try again.');
+    let claims;
+    try {
+      const tokens = await exchangeCoinPayCode({
+        code, redirectUri: redirectUri(), clientId: process.env.COINPAY_OAUTH_CLIENT_ID, clientSecret: process.env.COINPAY_OAUTH_CLIENT_SECRET,
+        codeVerifier: saved.codeVerifier, issuer: oauthIssuer(), ...(fetchImpl ? { fetch: fetchImpl } : {}),
+      });
+      claims = await fetchCoinPayUserinfo({ accessToken: tokens.access_token, issuer: oauthIssuer(), ...(fetchImpl ? { fetch: fetchImpl } : {}) });
+    } catch (e) {
+      console.error('coinpay sign-in failed', String(e?.message || e).slice(0, 200));
+      return fail('CoinPay sign-in did not finish. Please try again.');
+    }
+    const sub = String(claims?.sub || '');
+    if (!sub) return fail('CoinPay did not say who you are. Please try again.');
+    // Bind by sub only. A browser already signed in (personal link) links CoinPay to that account.
+    let account = accountBySub(sub);
+    const current = me(c);
+    if (!account && current && !current.has_coinpay && linkSub(current.id, sub)) account = accountBySub(sub);
+    if (!account) {
+      const name = String(claims.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60) || 'CoinPay user';
+      account = createCoinpayAccount(sub, name, Math.max(0, Math.trunc(Number(process.env.SIGNUP_CREDIT_CENTS || 0))));
+    }
+    const old = tokenFrom(c);
+    if (old && current && current.id !== account.id) deleteSession(old);
+    remember(c, createSession(account.id));
+    return c.redirect(next, 302);
+  });
+
+  const signout = (c) => {
+    deleteSession(getCookie(c, COOKIE));
+    deleteCookie(c, COOKIE, { path: '/' });
+    c.header('cache-control', 'no-store');
+    return c.req.method === 'GET' ? c.redirect(safeNext(c.req.query('next')), 302) : c.json({ ok: true });
+  };
+  app.get('/signout', signout);
+  app.post('/signout', signout);
+  app.post('/api/signout', signout);
+}
+
 export function mountAsk(app) {
   app.get('/ask', (c) => {
     const account = me(c);
@@ -122,7 +209,9 @@ export function mountAsk(app) {
     const account = me(c);
     if (!account) return c.json({ error: 'not signed in' }, 401);
     return c.json({
+      id: account.id,
       name: account.name,
+      coinpay: !!account.has_coinpay,
       balance_cents: account.balance_cents,
       price_cents: PRICE_CENTS(),
       last_schema: account.last_schema,

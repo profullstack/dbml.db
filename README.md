@@ -62,6 +62,17 @@ subscriptions).
   playground's schema in place; `/ask` is the full page with every past answer.
   Anyone gets a personal link there (`POST /api/signup`, 5 per IP per hour,
   `SIGNUP_CREDIT_CENTS` free credit, default 0).
+- **Sign in with CoinPay:** `/signin` (OAuth 2.1 + PKCE; the first sign-in
+  creates the account, so it is also signup; passwords and resets live at
+  CoinPay), `/signout`. Accounts bind to the CoinPay `sub`, never the email.
+  Signing in while on a personal link links CoinPay to that account; each
+  device gets its own session, so the personal link keeps working. Needs
+  `COINPAY_OAUTH_CLIENT_ID` / `COINPAY_OAUTH_CLIENT_SECRET` (vault
+  `dbml-db--prod`, redirect `https://dbml.db.pit.world/auth/coinpay/callback`).
+- **SQL import is forgiving:** DBML settings in SQL (`int [pk]`, `[not null]`,
+  `[default: now()]`), MySQL's inline `INDEX name (cols)` in another dialect,
+  and `ALTER TABLE ... ADD COLUMN` are rewritten before parsing; the response
+  lists each rewrite in `warnings`. Valid SQL is parsed untouched.
 - **Agents:** `POST /api/ask` + `GET /api/ask/<id>` with
   `Authorization: Bearer <token>`, or the MCP tools `ask_dba` / `ask_dba_result`
   with the same header on the `/mcp` connection.
