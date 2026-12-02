@@ -109,6 +109,21 @@ test('bad SQL reports a position', () => {
   assert.equal(r.errors[0].line, 1);
 });
 
+test('SQL import stubs tables it references but never creates (Supabase auth.users)', () => {
+  const sql = `create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  team_id bigint references teams(id),
+  username text unique not null
+);`;
+  const r = fromSql(sql, 'postgres');
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.deepEqual(r.stub_tables, ['auth.users', 'teams']);
+  assert.match(r.dbml, /Table "auth"\."users" \{\s+"id" uuid \[pk\]/);
+  assert.match(r.dbml, /Table "teams" \{\s+"id" bigint \[pk\]/);
+  assert.equal(validate(r.dbml).valid, true);
+  assert.match(r.warnings.join(' '), /stub tables for auth\.users, teams/);
+});
+
 test('unknown dialect is a 400-class error', () => {
   assert.throws(() => toSql(GOOD, 'sqlite'), InputError);
   assert.equal(toSql(GOOD, 'PostgreSQL').dialect, 'postgres');
