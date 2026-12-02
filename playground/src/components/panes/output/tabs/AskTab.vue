@@ -2,7 +2,7 @@
 <template>
   <div class="h-full overflow-auto p-3 text-sm text-gray-800 flex flex-col gap-3">
     <p class="text-gray-600">
-      Ask the DBA agent about <strong>{{ project.currentFile }}</strong>: what is wrong with it, how to index it,
+      Ask the <strong>{{ AGENT_NAME }}</strong> agent (AI on c0mpute.com) about <strong>{{ project.currentFile }}</strong>: what is wrong with it, how to index it,
       how to migrate it, the SQL for your database. Answers are grounded in an exact check of the schema.
       Ask it to change the schema and you can apply the result to the editor in one click.
     </p>
@@ -105,14 +105,14 @@
 
 <script setup lang="ts">
 import {
-  ref, computed, onMounted, inject, type Ref,
+  ref, computed, onMounted, inject, watch, type Ref,
 } from 'vue';
 import type * as monaco from 'monaco-editor';
 import { useProjectStore } from '@/stores/projectStore';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import {
-  SITE, me, signup, topup, ask, question, dbmlBlock, type Account,
+  SITE, AGENT_NAME, pendingQuestion, me, signup, topup, ask, question, dbmlBlock, type Account,
 } from '@/services/dbmldb';
 
 const project = useProjectStore();
@@ -138,7 +138,17 @@ async function refresh () {
   account.value = await me();
   checked.value = true;
 }
-onMounted(refresh);
+
+// A question from the header box: put it in the textarea, and send it once signed in.
+async function takePending () {
+  if (!pendingQuestion.value) return;
+  q.value = pendingQuestion.value;
+  pendingQuestion.value = '';
+  if (!checked.value) await refresh();
+  if (account.value) send();
+}
+onMounted(async () => { await refresh(); takePending(); });
+watch(pendingQuestion, takePending);
 
 async function getLink () {
   try {
@@ -208,7 +218,7 @@ function apply () {
 </script>
 
 <style scoped>
-.ask-answer :deep(pre) { background: #f6f8fa; padding: 8px; border-radius: 4px; overflow: auto; font-size: 12px; }
+.ask-answer :deep(pre) { background: var(--color-gray-50); padding: 8px; border-radius: 4px; overflow: auto; font-size: 12px; }
 .ask-answer :deep(code) { font-size: 12px; }
 .ask-answer :deep(p) { margin: 0 0 8px; }
 </style>

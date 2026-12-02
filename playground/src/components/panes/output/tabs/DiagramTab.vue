@@ -87,8 +87,9 @@ function save () {
 
 <style scoped>
 .dg {
-  --dg-card: #fff; --dg-fg: #1f2937; --dg-mute: #6b7280; --dg-head: #2563eb;
-  --dg-head-fg: #fff; --dg-line: #2563eb; --dg-border: #d1d5db; --dg-zebra: #f9fafb;
+  --dg-card: var(--pf-color-surface); --dg-fg: var(--pf-color-ink); --dg-mute: var(--pf-color-ink-muted);
+  --dg-head: var(--pf-color-primary); --dg-head-fg: var(--pf-color-on-primary); --dg-line: var(--pf-color-info);
+  --dg-border: var(--pf-color-border); --dg-zebra: var(--color-gray-50);
 }
 .dg :deep(svg) { display: block; }
 .dg.fit :deep(svg) { width: 100%; height: auto; }

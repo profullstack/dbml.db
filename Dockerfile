@@ -7,7 +7,7 @@ WORKDIR /pg
 COPY playground/package.json playground/package-lock.json ./
 RUN npm ci --no-audit --no-fund --loglevel=error
 COPY playground/ ./
-RUN npx vite build
+RUN npx vite build && node scripts/compress.mjs
 
 FROM node:24-alpine
 WORKDIR /app

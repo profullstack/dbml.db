@@ -1,5 +1,11 @@
 // dbml.db additions: talk to the dbml.db API this playground is served from.
 // In dev (vite on :3001) set VITE_DBML_API=https://dbml.db.pit.world.
+import { ref } from 'vue';
+
+export const AGENT_NAME = 'c0mpute dbadmin';
+/** A question typed in the header box, picked up and sent by the agent tab. */
+export const pendingQuestion = ref('');
+
 export const API = (import.meta.env.VITE_DBML_API as string | undefined)?.replace(/\/$/, '') ?? '';
 export const SITE = API || window.location.origin;
 
