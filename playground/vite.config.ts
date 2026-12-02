@@ -11,9 +11,13 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
-    alias: {
-      '@': resolve(__dirname, 'src'),
-    },
+    alias: [
+      { find: '@', replacement: resolve(__dirname, 'src') },
+      // dbml.db: the editor core with every editor feature but none of Monaco's
+      // bundled languages (TS/CSS/HTML/JSON); DBML registers its own. Exact match
+      // only, so subpath imports (editor.api, editor.worker) still resolve.
+      { find: /^monaco-editor$/, replacement: resolve(__dirname, 'node_modules/monaco-editor/esm/vs/editor/edcore.main.js') },
+    ],
   },
   server: {
     port: 3001,

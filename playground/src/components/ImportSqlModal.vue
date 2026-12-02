@@ -82,7 +82,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { PhX } from '@phosphor-icons/vue';
-import { importer } from '@dbml/core';
+import { sqlToDbml } from '@/services/dbmldb';
 
 const FORMATS = [
   { value: 'postgres', label: 'PostgreSQL' },
@@ -105,20 +105,21 @@ const selectedFormat = ref<ImportFormat>('postgres');
 const sqlContent = ref('');
 const error = ref('');
 
-function doImport () {
+const busy = ref(false);
+
+async function doImport () {
   error.value = '';
+  busy.value = true;
   try {
-    const dbml = importer.import(sqlContent.value, selectedFormat.value);
-    emit('import', dbml);
+    const r = await sqlToDbml(sqlContent.value, selectedFormat.value);
+    if (!r.dbml) throw new Error(r.error || 'Import failed. Check that your SQL matches the selected format.');
+    emit('import', r.dbml);
     emit('update:modelValue', false);
     sqlContent.value = '';
-  } catch (e: any) {
-    const diags = e?.diags;
-    if (Array.isArray(diags) && diags.length > 0) {
-      error.value = diags[0].message ?? 'Import failed.';
-    } else {
-      error.value = 'Import failed. Check that your SQL matches the selected format.';
-    }
+  } catch (e) {
+    error.value = (e as Error).message || 'Import failed. Check that your SQL matches the selected format.';
+  } finally {
+    busy.value = false;
   }
 }
 </script>
