@@ -72,6 +72,12 @@ button.primary{background:var(--acc);color:#0b0d0a;border-color:var(--acc);font-
 table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .sev-error{color:var(--err)}.sev-warning{color:var(--warn)}.sev-info{color:var(--info)}
 .tablewrap{overflow-x:auto}
+.dg{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:18px 0;overflow:hidden}
+.dg .bar{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.dg .bar h2{margin:0 auto 0 0;font-size:18px}
+.dgview{overflow:auto;max-height:640px;padding:8px;--dg-card:var(--bg);--dg-fg:var(--fg);--dg-mute:var(--mute);--dg-head:var(--acc);--dg-line:var(--info);--dg-border:var(--line)}
+.dgview svg{display:block}.dgview.fit svg{width:100%;height:auto;max-height:620px}
+.dgmsg{color:var(--mute);padding:12px}
 .dba{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
 .dba textarea{min-height:90px;font-family:inherit;font-size:16px}
 .dba .who{color:var(--mute);margin:6px 0}
@@ -185,6 +191,39 @@ const PLAYGROUND_JS = `<script>
     call('/api/v1/' + op, { dbml: src() });
   }));
 
+  // ------------------------------------------------------------ diagram --
+  const view = $('#dgview'), info = $('#dginfo');
+  let lastSvg = '', seq = 0, timer = 0;
+  const draw = async () => {
+    const mine = ++seq;
+    if (!looksLikeDbml(src())) { info.textContent = ''; view.innerHTML = '<p class="dgmsg">The diagram draws DBML. For SQL, press SQL &rarr; DBML first.</p>'; return; }
+    try {
+      const r = await fetch('/api/v1/diagram', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dbml: src() }) });
+      const j = await r.json();
+      if (mine !== seq) return;
+      if (!j.valid) {
+        const e = (j.errors || [])[0] || {};
+        info.textContent = 'schema has an error, showing the last good diagram';
+        if (!lastSvg) view.innerHTML = '<p class="dgmsg"></p>', view.firstChild.textContent = (e.line ? 'Line ' + e.line + ': ' : '') + (e.message || j.error || 'invalid DBML');
+        return;
+      }
+      lastSvg = j.svg; view.innerHTML = j.svg;
+      info.textContent = j.tables + ' tables, ' + j.refs + ' relationships';
+    } catch (e) { if (mine === seq) info.textContent = 'could not draw: ' + e.message; }
+  };
+  $('#src').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 500); });
+  const mode = (fit) => { view.classList.toggle('fit', fit); $('#dgfit').setAttribute('aria-pressed', fit); $('#dgfull').setAttribute('aria-pressed', !fit); };
+  $('#dgfit').addEventListener('click', () => mode(true));
+  $('#dgfull').addEventListener('click', () => mode(false));
+  $('#dgsave').addEventListener('click', () => {
+    if (!lastSvg) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml' }));
+    a.download = 'schema.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  window.dbmlLoad = (t) => { $('#src').value = t; draw(); $('#playground').scrollIntoView({ behavior: 'smooth' }); };
+  draw();
+
   // ------------------------------------------------ DBA agent (paid Ask) --
   const who = $('#dbawho'), dout = $('#dbaout'), askb = $('#dbaask'), signb = $('#dbasignup');
   const money = (c) => '$' + (Math.max(0, c) / 100).toFixed(2);
@@ -235,7 +274,16 @@ const PLAYGROUND_JS = `<script>
     const t0 = Date.now();
     const tick = () => say('The DBA agent is working on it (up to 2 minutes). ' + Math.round((Date.now() - t0) / 1000) + ' s');
     tick(); const timer = setInterval(tick, 1000);
-    const end = (t) => { clearInterval(timer); say(t); askb.disabled = false; load(); };
+    const end = (t) => {
+      clearInterval(timer); say(t); askb.disabled = false; load();
+      const m = /\\x60\\x60\\x60dbml\\s*\\n([\\s\\S]*?)\\x60\\x60\\x60/i.exec(t || '');
+      if (m) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'primary'; b.textContent = 'Use this schema (updates the diagram)';
+        b.addEventListener('click', () => window.dbmlLoad(m[1].trim() + '\\n'));
+        dout.appendChild(document.createElement('br')); dout.appendChild(b);
+      }
+    };
     try {
       const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ question, schema: src() }) });
       const j = await r.json().catch(() => ({}));
@@ -296,6 +344,17 @@ export async function homePage() {
   </div>
   <pre id="out" class="out" aria-live="polite">Press Review.</pre>
 </div>
+
+<section class="dg" id="diagram">
+  <div class="bar">
+    <h2>Diagram</h2>
+    <span class="dgmsg" id="dginfo" style="padding:0"></span>
+    <button type="button" id="dgfit" aria-pressed="true">Fit</button>
+    <button type="button" id="dgfull" aria-pressed="false">Full size</button>
+    <button type="button" id="dgsave">Download SVG</button>
+  </div>
+  <div class="dgview fit" id="dgview" aria-live="polite"><p class="dgmsg">Drawing...</p></div>
+</section>
 
 <section class="dba" id="dba">
 <h2 style="margin-top:0">Ask the DBA agent</h2>

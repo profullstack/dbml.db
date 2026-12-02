@@ -157,3 +157,27 @@ test('llms.txt lists every tool', () => {
   const t = llmsTxt();
   for (const n of TOOL_NAMES) assert.ok(t.includes(n));
 });
+
+test('diagram draws tables and refs as SVG', async () => {
+  const { diagram } = await import('../src/diagram.js');
+  const r = diagram(GOOD);
+  assert.equal(r.valid, true);
+  assert.ok(r.tables >= 1);
+  assert.match(r.svg, /^<svg [^>]*xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+  assert.equal(diagram('Table x {').valid, false);
+  const esc = diagram('Table "a<b" { id int [pk] }\nTable c { a_id int [ref: > "a<b".id] }');
+  assert.equal(esc.valid, true);
+  assert.ok(!esc.svg.includes('a<b'), 'names are escaped');
+  assert.equal(esc.refs, 1);
+  const cyc = diagram('Table a { id int [pk]\n b_id int [ref: > b.id] }\nTable b { id int [pk]\n a_id int [ref: > a.id] }');
+  assert.equal(cyc.valid, true);
+});
+
+test('diagram is on the API and MCP', async () => {
+  const { app } = await import('../src/app.js');
+  const r = await app.request('/api/v1/diagram', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dbml: GOOD }) });
+  assert.equal(r.status, 200);
+  assert.match((await r.json()).svg, /<svg/);
+  const { TOOL_NAMES } = await import('../src/mcp.js');
+  assert.ok(TOOL_NAMES.includes('diagram_dbml'));
+});

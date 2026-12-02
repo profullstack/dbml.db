@@ -129,7 +129,8 @@ export const SYSTEM = [
   'Use only table and column names that appear in the facts or the schema. Never invent tables or columns.',
   'Quote real table and column names. If the facts do not settle the question, say clearly that you are not sure.',
   'When SQL helps, put it in a ```sql code block. If the person did not name a database, write PostgreSQL SQL and say so.',
-  'Do not repeat the whole schema back.',
+  'If the person asks you to change, fix, extend or design the schema, end with the complete revised schema as valid DBML in one ```dbml code block, so it can be loaded and drawn as a diagram.',
+  'Otherwise do not repeat the whole schema back.',
 ].join(' ');
 
 export function buildPrompt(question, facts) {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   fromSql, format, InputError, parse, review, RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS, summarize, toSql, validate,
 } from './dbml.js';
+import { diagram } from './diagram.js';
 import { FREE_PER_DAY, PRICE_CENTS, startAsk } from './ask.js';
 import { accountByToken, getAccount, getQuestion } from './store.js';
 import { SYNTAX } from './syntax.js';
@@ -22,7 +23,7 @@ const run = (fn) => async (args) => {
 };
 
 export const TOOL_NAMES = [
-  'validate_dbml', 'parse_dbml', 'summarize_dbml', 'review_dbml', 'format_dbml',
+  'validate_dbml', 'parse_dbml', 'summarize_dbml', 'diagram_dbml', 'review_dbml', 'format_dbml',
   'dbml_to_sql', 'sql_to_dbml', 'list_review_rules', 'dbml_syntax',
   'ask_dba', 'ask_dba_result',
 ];
@@ -49,7 +50,7 @@ export function buildMcpServer({ token = null } = {}) {
       instructions:
         'dbml.db builds, validates, converts and reviews database schemas written in DBML. ' +
         'Typical loop: write DBML (dbml_syntax has the cheat sheet), validate_dbml until valid (errors carry line/column), ' +
-        'review_dbml and fix the findings, then dbml_to_sql for the target database. sql_to_dbml imports existing DDL. ' +
+        'review_dbml and fix the findings, diagram_dbml to show the user an ER diagram (SVG), then dbml_to_sql for the target database. sql_to_dbml imports existing DDL. ' +
         'Those tools are deterministic and free; no AI model is called. ' +
         'ask_dba is the paid DBA agent: a plain-words answer to a database question, grounded in the same engine (needs a Bearer token and a balance).',
     },
@@ -64,6 +65,11 @@ export function buildMcpServer({ token = null } = {}) {
     description: 'Parse DBML into a JSON model: project, tables (columns, types, pk/unique/not_null, indexes), refs, enums, table groups, each with its source line.',
     inputSchema: { dbml: dbmlArg },
   }, run(({ dbml }) => parse(dbml)));
+
+  server.registerTool('diagram_dbml', {
+    description: 'Draw the schema as an ER diagram. Returns {valid, errors, tables, refs, svg}: a self-contained SVG (tables with columns, types, PK/UQ/NN flags, ref lines labelled with cardinality). Save it as .svg or show it to the user.',
+    inputSchema: { dbml: dbmlArg },
+  }, run(({ dbml }) => diagram(dbml)));
 
   server.registerTool('summarize_dbml', {
     description: 'Counts (tables, columns, refs, indexes, enums), a per-table outline (primary key, refs in/out) and a short text overview.',

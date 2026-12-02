@@ -19,6 +19,7 @@ deterministic.
 | Validate (errors with line/column) | `POST /api/v1/validate` | `validate_dbml` | `dbml validate` |
 | Parse to a JSON model | `POST /api/v1/parse` | `parse_dbml` | `dbml parse` |
 | Summary (counts, outline) | `POST /api/v1/summary` | `summarize_dbml` | `dbml summary` |
+| ER diagram (SVG) | `POST /api/v1/diagram` | `diagram_dbml` | `dbml diagram` |
 | Review (lint, score 0-100) | `POST /api/v1/review` | `review_dbml` | `dbml review`, `dbml watch` |
 | Canonical format | `POST /api/v1/format` | `format_dbml` | `dbml format` |
 | DBML to SQL (postgres, mysql, mssql, oracle) | `POST /api/v1/dbml-to-sql` | `dbml_to_sql` | `dbml to-sql` |
