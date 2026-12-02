@@ -1,0 +1,68 @@
+/*
+ * dbml.db addition: brand the playground with the Profullstack theme
+ * (@profullstack/css tokens). Instead of editing every component, Tailwind's
+ * color variables are pointed at the tokens, so the upstream classes
+ * (bg-white, text-gray-600, bg-blue-600, ...) follow our palette in light and
+ * dark mode. Grays are mixed between surface and ink; blue is the primary.
+ */
+@import "@profullstack/css/tokens";
+
+:root {
+  --mix-ink: var(--pf-color-ink);
+  --mix-bg: var(--pf-color-surface);
+
+  --color-white: var(--pf-color-surface);
+  --color-black: var(--pf-color-ink);
+
+  --color-slate-50: var(--pf-color-canvas);
+  --color-slate-100: var(--pf-color-canvas);
+  --color-slate-200: var(--pf-color-border);
+
+  --color-gray-50: color-mix(in oklab, var(--mix-ink) 4%, var(--mix-bg));
+  --color-gray-100: color-mix(in oklab, var(--mix-ink) 8%, var(--mix-bg));
+  --color-gray-200: var(--pf-color-border);
+  --color-gray-300: color-mix(in oklab, var(--mix-ink) 24%, var(--mix-bg));
+  --color-gray-400: color-mix(in oklab, var(--pf-color-ink-muted) 75%, var(--mix-bg));
+  --color-gray-500: var(--pf-color-ink-muted);
+  --color-gray-600: color-mix(in oklab, var(--mix-ink) 30%, var(--pf-color-ink-muted));
+  --color-gray-700: color-mix(in oklab, var(--mix-ink) 60%, var(--pf-color-ink-muted));
+  --color-gray-800: color-mix(in oklab, var(--mix-ink) 85%, var(--pf-color-ink-muted));
+  --color-gray-900: var(--pf-color-ink);
+
+  --color-blue-50: color-mix(in oklab, var(--pf-color-primary) 10%, var(--mix-bg));
+  --color-blue-100: color-mix(in oklab, var(--pf-color-primary) 18%, var(--mix-bg));
+  --color-blue-200: color-mix(in oklab, var(--pf-color-primary) 32%, var(--mix-bg));
+  --color-blue-300: color-mix(in oklab, var(--pf-color-primary) 55%, var(--mix-bg));
+  --color-blue-400: color-mix(in oklab, var(--pf-color-primary) 80%, var(--mix-bg));
+  --color-blue-500: var(--pf-color-primary);
+  --color-blue-600: var(--pf-color-primary);
+  --color-blue-700: var(--pf-color-primary-hover);
+  --color-blue-800: var(--pf-color-primary-hover);
+  --color-indigo-400: var(--pf-color-info);
+  --color-indigo-600: var(--pf-color-info);
+
+  --color-red-50: color-mix(in oklab, var(--pf-color-danger) 10%, var(--mix-bg));
+  --color-red-400: var(--pf-color-danger);
+  --color-red-500: var(--pf-color-danger);
+  --color-red-600: var(--pf-color-danger);
+  --color-green-600: var(--pf-color-success);
+  --color-green-700: var(--pf-color-success);
+  --color-yellow-50: color-mix(in oklab, var(--pf-color-warning) 10%, var(--mix-bg));
+  --color-yellow-200: color-mix(in oklab, var(--pf-color-warning) 35%, var(--mix-bg));
+  --color-yellow-400: var(--pf-color-warning);
+  --color-yellow-500: var(--pf-color-warning);
+  --color-yellow-600: var(--pf-color-warning);
+  --color-yellow-700: var(--pf-color-warning);
+  --color-yellow-800: var(--pf-color-warning);
+
+  --font-sans: var(--pf-font-sans);
+}
+
+body {
+  background: var(--pf-color-canvas);
+  color: var(--pf-color-ink);
+}
+
+/* Primary buttons: text-white maps to surface, so use the token made for it. */
+.bg-blue-600.text-white,
+.bg-blue-500.text-white { color: var(--pf-color-on-primary); }

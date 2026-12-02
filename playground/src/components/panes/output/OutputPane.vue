@@ -144,7 +144,7 @@ const TABS: Tab[] = [
   },
   {
     id: OutputTabId.Ask,
-    label: 'Ask AI',
+    label: 'c0mpute dbadmin',
     icon: PhChatCircleDots,
   },
   {

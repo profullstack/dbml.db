@@ -168,6 +168,8 @@ app.get('/playground', (c) => c.redirect('/playground/', 301));
 app.use('/playground/assets/*', async (c, next) => { await next(); c.header('cache-control', 'public, max-age=31536000, immutable'); });
 app.use('/playground/*', serveStatic({
   root: PLAYGROUND_DIST,
+  // .br/.gz written by playground/scripts/compress.mjs: the gateway refuses bodies over 5 MiB.
+  precompressed: true,
   rewriteRequestPath: (p) => p.replace(/^\/playground/, ''),
 }));
 app.get('/playground/*', (c) => (existsSync(PLAYGROUND_DIST + 'index.html')

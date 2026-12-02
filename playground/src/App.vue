@@ -25,6 +25,27 @@
             title="Based on DBML Playground by Holistics (Apache-2.0). Diagram, Ask AI and MCP added by dbml.db."
           >based on DBML Playground by Holistics</a>
         </div>
+        <!-- dbml.db: ask the c0mpute dbadmin agent about the open file -->
+        <form
+          class="hidden md:flex flex-1 max-w-xl mx-4 items-center gap-2"
+          role="search"
+          @submit.prevent="askAgent"
+        >
+          <input
+            v-model="headerQuestion"
+            type="text"
+            class="flex-1 min-w-0 px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-blue-500"
+            :placeholder="`Ask the ${AGENT_NAME} agent about this schema...`"
+            :aria-label="`Question for the ${AGENT_NAME} agent`"
+          >
+          <button
+            type="submit"
+            class="px-4 py-1.5 text-sm font-semibold rounded-full bg-blue-600 text-white hover:bg-blue-700 cursor-pointer disabled:opacity-50"
+            :disabled="!headerQuestion.trim()"
+          >
+            Ask
+          </button>
+        </form>
         <div class="flex items-center gap-2">
           <!-- Import SQL -->
           <button
@@ -164,7 +185,8 @@ import { Parser, ModelExporter } from '@dbml/core';
 import { useParserStore } from '@/stores/parserStore';
 import { setupDbmlServices } from '@/components/editor/dbml_services';
 import { useProjectStore } from '@/stores/projectStore';
-import { useUserStore } from '@/stores/userStore';
+import { useUserStore, OutputTabId } from '@/stores/userStore';
+import { AGENT_NAME, pendingQuestion } from '@/services/dbmldb';
 import { Filepath } from '@dbml/parse';
 import SplitPanel from '@/components/SplitPanel.vue';
 import FilesPane from '@/components/panes/files/FilesPane.vue';
@@ -190,6 +212,15 @@ const user = useUserStore();
 
 const copySuccess = ref(false);
 const importModalOpen = ref(false);
+
+const headerQuestion = ref('');
+function askAgent () {
+  const text = headerQuestion.value.trim();
+  if (!text) return;
+  user.set('activeOutputTab', OutputTabId.Ask);
+  pendingQuestion.value = text;
+  headerQuestion.value = '';
+}
 
 function exportSql (format: ExportFormat) {
   try {

@@ -6,6 +6,7 @@ import FloatingVue from 'floating-vue';
 import { DBMLLanguageService } from '@/components/editor/dbml_language';
 import App from './App.vue';
 import './styles/main.css';
+import './styles/theme.css';
 import 'floating-vue/dist/style.css';
 
 self.MonacoEnvironment = {

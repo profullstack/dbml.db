@@ -113,7 +113,10 @@ export class DBMLLanguageService {
       monaco.languages.setLanguageConfiguration(this.LANGUAGE_ID, DBML_LANGUAGE_CONFIG);
 
       // Define DBML theme
-      monaco.editor.defineTheme(this.THEME_NAME, DBML_THEME);
+      // dbml.db: build the editor theme from the Profullstack tokens, and again
+      // when the system switches between light and dark.
+      this.applyTheme();
+      window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => this.applyTheme());
 
       this.isRegistered = true;
     } catch (error) {
@@ -131,6 +134,53 @@ export class DBMLLanguageService {
   /**
    * Get the DBML theme name
    */
+  private static applyTheme (): void {
+    const css = getComputedStyle(document.documentElement);
+    // Monaco takes #rrggbb only: expand #rgb, and fall back on anything else.
+    const tok = (name: string, fallback: string) => {
+      let v = css.getPropertyValue(name).trim().toLowerCase();
+      if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + [...v.slice(1)].map((c) => c + c).join('');
+      return /^#[0-9a-f]{6}$/.test(v) ? v : fallback;
+    };
+    const hex = (v: string) => v.replace(/^#/, '');
+    const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      && document.documentElement.dataset.theme !== 'light';
+    const ink = tok('--pf-color-ink', '#14212b');
+    const muted = tok('--pf-color-ink-muted', '#53616c');
+    const primary = tok('--pf-color-primary', '#126b55');
+    const info = tok('--pf-color-info', '#175f9b');
+    const accent = tok('--pf-color-accent', '#f0a54a');
+    const danger = tok('--pf-color-danger', '#b42332');
+    const success = tok('--pf-color-success', '#176b45');
+    const color = (token: string) => {
+      if (token.startsWith('keyword')) return primary;
+      if (token === 'type') return info;
+      if (token.startsWith('string')) return dark ? accent : danger;
+      if (token === 'comment') return muted;
+      if (token.startsWith('number')) return success;
+      if (token === 'annotation') return muted;
+      return ink;
+    };
+    monaco.editor.defineTheme(this.THEME_NAME, {
+      ...DBML_THEME,
+      base: dark ? 'vs-dark' : 'vs',
+      rules: DBML_THEME.rules.map((r) => ({
+        ...r,
+        foreground: hex(color(r.token)),
+      })),
+      colors: {
+        ...DBML_THEME.colors,
+        'editor.background': tok('--pf-color-surface', dark ? '#172123' : '#ffffff'),
+        'editor.foreground': ink,
+        'editorLineNumber.foreground': muted,
+        'editorCursor.foreground': primary,
+        'editor.selectionBackground': `${primary}40`,
+        'editorGutter.background': tok('--pf-color-surface', dark ? '#172123' : '#ffffff'),
+      },
+    });
+    monaco.editor.setTheme(this.THEME_NAME);
+  }
+
   public static getThemeName (): string {
     return this.THEME_NAME;
   }

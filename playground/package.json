@@ -29,6 +29,7 @@
     "@dbml/core": "^13.1.0",
     "@dbml/parse": "^13.1.0",
     "@phosphor-icons/vue": "^2.2.0",
+    "@profullstack/css": "^0.2.1",
     "dompurify": "^3.4.13",
     "floating-vue": "^5.2.2",
     "lodash-es": "^4.17.21",
