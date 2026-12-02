@@ -293,24 +293,80 @@ export function exportSchema(dbml, target = 'postgres') {
 export const looksLikeDbml = (text) => /^\s*(\/\/[^\n]*\n\s*)*(Project|Table|Enum|Ref|TableGroup)\b/i.test(String(text || '')) && !/^\s*(\/\/[^\n]*\n\s*)*create\s/i.test(String(text || ''));
 export const DBML_NOT_SQL_HINT = 'input looks like DBML, not SQL; use /api/v1/dbml-to-sql';
 
+/** The table in an importer "Can't find table" error: [schema, table] or ["undefined", table]. */
+const MISSING_TABLE = /Can't find table "?([^".\s]+)"?(?:\."([^"]+)")?/;
+const reEscape = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Stub DDL for a table the SQL references but never creates (Supabase's
+ * auth.users, a table from another migration): the referenced columns, typed
+ * like the inline column that points at them when that is easy to read, else text.
+ */
+export function stubTable(sql, schema, table) {
+  const q = (x) => `"?${reEscape(x)}"?`;
+  const target = schema ? `${q(schema)}\\.${q(table)}` : `(?:${q('public')}\\.)?${q(table)}`;
+  const cols = new Map();
+  for (const m of sql.matchAll(new RegExp(`references\\s+${target}\\s*\\(([^)]*)\\)`, 'gi'))) {
+    const before = sql.slice(Math.max(0, m.index - 300), m.index);
+    const line = before.slice(Math.max(before.lastIndexOf('\n'), before.lastIndexOf(',')) + 1);
+    const typed = /^\s*"?\w+"?\s+([a-z][\w ]*?(?:\([^)]*\))?)(?=\s+(?:primary|not|null|default|unique|references|constraint|check)\b|\s*$)/i.exec(line);
+    const type = typed ? typed[1].trim() : 'text';
+    for (const c of m[1].split(',').map((x) => x.trim().replace(/"/g, '')).filter(Boolean)) if (!cols.has(c)) cols.set(c, type);
+  }
+  if (!cols.size) cols.set('id', 'text');
+  const name = schema ? `"${schema}"."${table}"` : `"${table}"`;
+  const body = [...cols].map(([c, t], i) => `  "${c}" ${t}${i === 0 ? ' PRIMARY KEY' : ''}`).join(',\n');
+  return `CREATE TABLE ${name} (\n${body}\n);\n`;
+}
+
+/**
+ * importer.import, but a ref to a table the SQL never creates (which fails the
+ * whole import with "Can't find table") gets a stub table and a retry, up to 20.
+ */
+function importWithStubs(sql, d) {
+  let input = sql;
+  const stubs = [];
+  for (let attempt = 0; attempt <= 20; attempt++) {
+    try {
+      return { ok: true, dbml: importer.import(input, d), stubs };
+    } catch (err) {
+      const errors = diagnostics(err);
+      const miss = errors.map((e) => MISSING_TABLE.exec(e.message)).find(Boolean);
+      const schema = miss && miss[2] && miss[1] !== 'undefined' ? miss[1] : null;
+      const table = miss && (miss[2] || miss[1]);
+      const name = miss && (schema ? `${schema}.${table}` : table);
+      if (!miss || stubs.includes(name)) return { ok: false, err, errors, stubs };
+      stubs.push(name);
+      input = `${stubTable(sql, schema, table)}\n${input}`;
+    }
+  }
+  return { ok: false, err: null, errors: [{ message: 'Too many tables are referenced but never created.', line: null, column: null, severity: 'error' }], stubs };
+}
+
 /** SQL DDL (or schema.rb / JSON) -> DBML. */
 export function fromSql(sql, dialect = 'postgres') {
   const d = normalizeDialect(dialect, SQL_IMPORT_DIALECTS);
   checkInput(sql, 'sql');
-  try {
-    return { ok: true, dialect: d, dbml: importer.import(sql, d), errors: [] };
-  } catch (err) {
-    // Forgiving second pass: DBML [settings] or inline INDEX mixed into SQL.
-    const fixed = normalizeSql(sql, d);
-    if (fixed.notes.length) {
-      try {
-        return { ok: true, dialect: d, dbml: importer.import(fixed.sql, d), errors: [], warnings: fixed.notes };
-      } catch { /* report the original error below */ }
+  const done = (r, warnings = []) => {
+    const notes = [...warnings];
+    let dbml = r.dbml;
+    if (r.stubs.length) {
+      notes.push(`Added stub tables for ${r.stubs.join(', ')}: the SQL references them but does not create them.`);
+      dbml = `// Stub tables (${r.stubs.join(', ')}) were added by dbml.db: the SQL references them but does not create them.\n${dbml}`;
     }
-    const out = { ok: false, dialect: d, dbml: null, errors: diagnostics(err) };
-    if (looksLikeDbml(sql)) out.hint = DBML_NOT_SQL_HINT;
-    return out;
+    return { ok: true, dialect: d, dbml, errors: [], stub_tables: r.stubs, ...(notes.length ? { warnings: notes } : {}) };
+  };
+  const first = importWithStubs(sql, d);
+  if (first.ok) return done(first);
+  // Forgiving second pass: DBML [settings] or inline INDEX mixed into SQL.
+  const fixed = normalizeSql(sql, d);
+  if (fixed.notes.length) {
+    const second = importWithStubs(fixed.sql, d);
+    if (second.ok) return done(second, fixed.notes);
   }
+  const out = { ok: false, dialect: d, dbml: null, errors: first.errors };
+  if (looksLikeDbml(sql)) out.hint = DBML_NOT_SQL_HINT;
+  return out;
 }
 
 /** Re-print DBML in canonical form (round trip through the model). */
