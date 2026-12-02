@@ -66,3 +66,26 @@ body {
 /* Primary buttons: text-white maps to surface, so use the token made for it. */
 .bg-blue-600.text-white,
 .bg-blue-500.text-white { color: var(--pf-color-on-primary); }
+
+/* Menus and popovers (floating-vue): its stylesheet hard-codes a white panel
+   while the text inside follows the tokens, which was white on white in dark mode. */
+.v-popper--theme-dropdown .v-popper__inner {
+  background: var(--pf-color-surface-raised);
+  color: var(--pf-color-ink);
+  border-color: var(--pf-color-border);
+  box-shadow: var(--pf-shadow-md);
+}
+.v-popper--theme-dropdown .v-popper__arrow-inner { border-color: var(--pf-color-surface-raised); }
+.v-popper--theme-dropdown .v-popper__arrow-outer { border-color: var(--pf-color-border); }
+.v-popper--theme-tooltip .v-popper__inner {
+  background: var(--pf-color-ink);
+  color: var(--pf-color-surface);
+}
+.v-popper--theme-tooltip .v-popper__arrow-outer { border-color: var(--pf-color-ink); }
+select, option { background: var(--pf-color-surface); color: var(--pf-color-ink); }
+::-webkit-scrollbar-track { background: var(--pf-color-canvas); }
+::-webkit-scrollbar-thumb { background: var(--pf-color-border); }
+::-webkit-scrollbar-thumb:hover { background: var(--pf-color-ink-muted); }
+* { scrollbar-color: var(--pf-color-border) var(--pf-color-canvas); }
+/* Problems panel explanation snippets (scoped style hard-codes a light chip). */
+.explanation code { background: var(--color-gray-100) !important; color: var(--pf-color-ink) !important; }

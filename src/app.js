@@ -5,11 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { descriptor } from '@profullstack/footer';
 import { throttle } from '@profullstack/throttle/hono';
 import {
-  fromSql, format, InputError, MAX_INPUT_BYTES, normalizeDialect, parse, review, RULES,
+  exportSchema, EXPORT_TARGET_NAMES, fromSql, format, InputError, MAX_INPUT_BYTES, normalizeDialect, parse, review, RULES,
   SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS, summarize, toSql, validate,
 } from './dbml.js';
 import { handleMcp, TOOL_NAMES } from './mcp.js';
 import { diagram } from './diagram.js';
+import { EXAMPLES } from './examples.js';
 import { SYNTAX } from './syntax.js';
 import { docsPage, homePage, SITE } from './pages.js';
 import { VERSION } from './version.js';
@@ -108,6 +109,8 @@ validateFn.always200 = true;
 app.post('/api/v1/validate', api('dbml', validateFn));
 app.post('/api/v1/parse', api('dbml', (t) => parse(t)));
 app.post('/api/v1/diagram', api('dbml', (t) => diagram(t)));
+app.post('/api/v1/export', api('dbml', (t, b) => exportSchema(t, b.target || b.to || 'postgres')));
+app.get('/api/v1/examples', (c) => c.json(EXAMPLES));
 app.post('/api/v1/summary', api('dbml', (t) => summarize(t)));
 app.post('/api/v1/review', api('dbml', (t, b) => review(t, { rules: Array.isArray(b.rules) ? b.rules : b.rules ? String(b.rules).split(',') : null })));
 app.post('/api/v1/format', api('dbml', (t) => format(t)));
@@ -132,6 +135,8 @@ app.get('/api/v1', (c) => c.json({
   endpoints: {
     'POST /api/v1/validate': '{dbml} -> {valid, errors[]}',
     'POST /api/v1/parse': '{dbml} -> {valid, errors[], model}',
+    'POST /api/v1/export': `{dbml, target: ${EXPORT_TARGET_NAMES.join('|')}} -> {ok, target, kind, filename, content} (SQL, MongoDB, pgvector, Qdrant, Pinecone)`,
+    'GET /api/v1/examples': '{sql, document, vector} starter DBML-X schemas',
     'POST /api/v1/diagram': '{dbml} -> {valid, errors[], svg} (ER diagram as SVG)',
     'POST /api/v1/summary': '{dbml} -> {valid, summary}',
     'POST /api/v1/review': '{dbml, rules?} -> {valid, score, counts, findings[]}',
@@ -207,6 +212,9 @@ export function llmsTxt() {
 ## API (POST JSON, or a raw text body with ?dialect=)
 - /api/v1/validate {dbml} -> {valid, errors:[{message,line,column,end_line,end_column,code}]}
 - /api/v1/parse {dbml} -> {valid, errors, model:{project,tables,refs,enums,table_groups}}
+- /api/v1/export {dbml, target} -> {ok, target, kind, filename, content}; targets: ${EXPORT_TARGET_NAMES.join(', ')}
+- /api/v1/examples -> starter schemas for SQL, document and vector databases
+- DBML-X: document collections and vector indexes in plain DBML (Metadata Table t { kind: 'collection' | 'vector' }); cheat sheet at /api/v1/syntax
 - /api/v1/diagram {dbml} -> {valid, errors, svg}  (ER diagram: tables, columns, refs with cardinality)
 - /api/v1/summary {dbml} -> {valid, summary:{counts,tables,refs,enums,text}}
 - /api/v1/review {dbml, rules?} -> {valid, score, counts, findings:[{rule,severity,message,table,column,line}]}

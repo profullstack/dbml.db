@@ -35,10 +35,16 @@ export const sqlToDbml = (sql: string, dialect: string) => json<{ ok?: boolean; 
   method: 'POST',
   body: JSON.stringify({ sql, dialect }),
 });
-export const dbmlToSql = (dbml: string, dialect: string) => json<{ ok?: boolean; sql?: string; error?: string }>('/api/v1/dbml-to-sql', {
+export interface ExportResult { ok: boolean; target: string; kind: string; filename: string | null; content: string | null; errors?: { message: string }[]; error?: string }
+/** Any target: postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone (POST /api/v1/export). */
+export const exportSchema = (dbml: string, target: string) => json<ExportResult>('/api/v1/export', {
   method: 'POST',
-  body: JSON.stringify({ dbml, dialect }),
+  body: JSON.stringify({ dbml, target }),
 });
+
+export interface Example { label: string; filename: string; dbml: string }
+/** Starter schemas for SQL, document and vector databases (GET /api/v1/examples). */
+export const getExamples = () => json<Record<string, Example>>('/api/v1/examples');
 
 export interface Account { id: string; name?: string; balance_cents: number; price_cents: number; free_left?: number; free_per_day?: number }
 export const me = async (): Promise<Account | null> => {

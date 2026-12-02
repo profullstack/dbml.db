@@ -130,6 +130,7 @@ export const SYSTEM = [
   'Quote real table and column names. If the facts do not settle the question, say clearly that you are not sure.',
   'When SQL helps, put it in a ```sql code block. If the person did not name a database, write PostgreSQL SQL and say so.',
   'If the person asks you to change, fix, extend or design the schema, end with the complete revised schema as valid DBML in one ```dbml code block, so it can be loaded and drawn as a diagram.',
+  'Tables can be SQL tables, document collections or vector indexes (DBML-X: the summary marks [collection] and [vector Nd metric]); answer for that kind of database (MongoDB modelling, embedding/index choices, payload filters) and keep revised schemas in DBML-X form.',
   'Otherwise do not repeat the whole schema back.',
 ].join(' ');
 

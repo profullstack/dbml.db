@@ -314,6 +314,7 @@ export const freeText = () => {
 export async function homePage() {
   const body = `
 <h1>DBML for AI agents</h1>
+<p class="lede"><strong>SQL, document and vector databases.</strong> Model Postgres tables, MongoDB collections and vector indexes (pgvector, Qdrant, Pinecone) in one schema with DBML-X: plain DBML plus <code>Metadata Table t { kind: 'collection' | 'vector' }</code>. <a href="/playground/">Open the editor</a> and pick New, or read the <a href="/api/v1/syntax">cheat sheet</a>.</p>
 <p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
 
 <p><a class="askbig" href="#dba">Ask the DBA agent</a> <a href="/playground/">Open the full editor</a> (multi-file DBML, live errors, ER diagram, Ask AI and MCP)</p>
@@ -401,6 +402,9 @@ ${endpoint('POST', '/api/v1/review', '<code>{dbml, rules?}</code>', '<code>{vali
 ${endpoint('POST', '/api/v1/format', '<code>{dbml}</code>', '<code>{ok, dbml}</code>')}
 ${endpoint('POST', '/api/v1/dbml-to-sql', `<code>{dbml, dialect}</code> ${SQL_EXPORT_DIALECTS.join(' | ')}`, '<code>{ok, dialect, sql}</code>')}
 ${endpoint('POST', '/api/v1/sql-to-dbml', `<code>{sql, dialect}</code> ${SQL_IMPORT_DIALECTS.join(' | ')}`, '<code>{ok, dialect, dbml}</code>')}
+${endpoint('POST', '/api/v1/export', '<code>{dbml, target}</code> postgres | mysql | mssql | oracle | mongodb | pgvector | qdrant | pinecone', '<code>{ok, target, kind, filename, content}</code>')}
+${endpoint('POST', '/api/v1/diagram', '<code>{dbml}</code>', '<code>{valid, errors, tables, refs, svg}</code>')}
+${endpoint('GET', '/api/v1/examples', '', '<code>{sql, document, vector}</code> starter schemas')}
 ${endpoint('POST', '/api/v1/convert', '<code>{from, to, input}</code>, one side <code>dbml</code>', '<code>{ok, sql | dbml}</code>')}
 ${endpoint('GET', '/api/v1/rules', '', 'review rules')}
 ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
