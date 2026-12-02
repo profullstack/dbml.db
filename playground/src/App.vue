@@ -12,22 +12,22 @@
               alt=""
               class="h-6 w-6"
             >
-            <span class="text-base font-semibold text-gray-900">dbml.db playground</span>
+            <span class="text-base font-semibold text-gray-900 whitespace-nowrap">dbml.db playground</span>
           </a>
-          <span class="px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
+          <span class="hidden lg:inline px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 rounded-full whitespace-nowrap">
             parser {{ displayVersion === 'development' ? 'development' : `v${displayVersion}` }}
           </span>
           <a
             href="https://github.com/holistics/dbml/tree/master/dbml-playground"
             target="_blank"
             rel="noopener"
-            class="hidden lg:inline text-xs text-gray-500 hover:text-gray-800"
+            class="hidden 2xl:inline text-xs text-gray-500 hover:text-gray-800 whitespace-nowrap"
             title="Based on DBML Playground by Holistics (Apache-2.0). Diagram, Ask AI and MCP added by dbml.db."
           >based on DBML Playground by Holistics</a>
         </div>
         <!-- dbml.db: ask the c0mpute dbadmin agent about the open file -->
         <form
-          class="hidden md:flex flex-1 max-w-xl mx-4 items-center gap-2"
+          class="hidden md:flex flex-1 max-w-lg min-w-0 mx-3 items-center gap-2"
           role="search"
           @submit.prevent="askAgent"
         >
@@ -47,13 +47,53 @@
           </button>
         </form>
         <div class="flex items-center gap-2">
+          <!-- dbml.db: new file from a SQL, document or vector template (DBML-X) -->
+          <VDropdown
+            :distance="6"
+            placement="bottom-end"
+            :arrow-padding="0"
+            no-auto-focus
+          >
+            <button
+              class="inline-flex items-center gap-1.5 p-1 text-xs font-medium leading-none border border-gray-300 rounded transition-colors cursor-pointer text-gray-600 hover:bg-gray-50 hover:text-gray-900 hover:border-gray-400"
+            >
+              <PhFilePlus class="w-3.5 h-3.5 flex-shrink-0" />
+              <span class="hidden md:inline whitespace-nowrap">New</span>
+            </button>
+            <template #popper="{ hide }">
+              <div class="py-1 min-w-[14rem]">
+                <p class="px-3 pt-1 pb-1 text-[11px] uppercase tracking-wide text-gray-500">
+                  New schema from a template
+                </p>
+                <button
+                  v-for="(ex, key) in examples"
+                  :key="key"
+                  class="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 cursor-pointer flex items-center gap-2"
+                  @click="newFromTemplate(String(key)); hide()"
+                >
+                  <span
+                    class="inline-block w-2.5 h-2.5 rounded-sm"
+                    :style="{ background: KIND_SWATCH[String(key)] }"
+                  />
+                  {{ ex.label }}
+                </button>
+                <p
+                  v-if="!Object.keys(examples).length"
+                  class="px-3 py-2 text-xs text-gray-500"
+                >
+                  Loading...
+                </p>
+              </div>
+            </template>
+          </VDropdown>
+
           <!-- Import SQL -->
           <button
             class="inline-flex items-center gap-1.5 p-1 text-xs font-medium leading-none border border-gray-300 rounded transition-colors cursor-pointer text-gray-600 hover:bg-gray-50 hover:text-gray-900 hover:border-gray-400"
             @click="importModalOpen = true"
           >
             <PhUploadSimple class="w-3.5 h-3.5 flex-shrink-0" />
-            <span class="hidden md:inline">Import SQL</span>
+            <span class="hidden md:inline whitespace-nowrap">Import SQL</span>
           </button>
 
           <!-- Export SQL -->
@@ -67,18 +107,26 @@
               class="inline-flex items-center gap-1.5 p-1 text-xs font-medium leading-none border border-gray-300 rounded transition-colors cursor-pointer text-gray-600 hover:bg-gray-50 hover:text-gray-900 hover:border-gray-400"
             >
               <PhDownloadSimple class="w-3.5 h-3.5 flex-shrink-0" />
-              <span class="hidden md:inline">Export SQL</span>
+              <span class="hidden md:inline whitespace-nowrap">Export</span>
             </button>
-            <template #popper>
-              <div class="py-1 min-w-[10rem]">
-                <button
-                  v-for="fmt in EXPORT_FORMATS"
-                  :key="fmt.value"
-                  class="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 cursor-pointer"
-                  @click="exportSql(fmt.value)"
+            <template #popper="{ hide }">
+              <div class="py-1 min-w-[13rem]">
+                <template
+                  v-for="group in EXPORT_GROUPS"
+                  :key="group.label"
                 >
-                  {{ fmt.label }}
-                </button>
+                  <p class="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">
+                    {{ group.label }}
+                  </p>
+                  <button
+                    v-for="fmt in group.targets"
+                    :key="fmt.value"
+                    class="w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 cursor-pointer"
+                    @click="exportTo(fmt.value); hide()"
+                  >
+                    {{ fmt.label }}
+                  </button>
+                </template>
               </div>
             </template>
           </VDropdown>
@@ -98,11 +146,11 @@
               v-else
               class="w-3.5 h-3.5 flex-shrink-0"
             />
-            <span class="hidden md:inline">{{ copySuccess ? 'Copied!' : 'Copy link' }}</span>
+            <span class="hidden md:inline whitespace-nowrap">{{ copySuccess ? 'Copied!' : 'Copy link' }}</span>
           </button>
           <a
             href="/docs"
-            class="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+            class="text-sm text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
           >
             API docs
           </a>
@@ -110,7 +158,7 @@
             href="https://dbml.dbdiagram.io/docs"
             target="_blank"
             rel="noopener"
-            class="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+            class="text-sm text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
           >
             DBML syntax
           </a>
@@ -179,13 +227,15 @@ import {
   ref, shallowRef, provide, onMounted, onBeforeUnmount,
 } from 'vue';
 import {
-  PhClipboardText, PhCheck, PhUploadSimple, PhDownloadSimple,
+  PhClipboardText, PhCheck, PhUploadSimple, PhDownloadSimple, PhFilePlus,
 } from '@phosphor-icons/vue';
 import { useParserStore } from '@/stores/parserStore';
 import { setupDbmlServices } from '@/components/editor/dbml_services';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUserStore, OutputTabId } from '@/stores/userStore';
-import { AGENT_NAME, pendingQuestion, dbmlToSql } from '@/services/dbmldb';
+import {
+  AGENT_NAME, pendingQuestion, exportSchema, getExamples, type Example,
+} from '@/services/dbmldb';
 import { Filepath } from '@dbml/parse';
 import SplitPanel from '@/components/SplitPanel.vue';
 import FilesPane from '@/components/panes/files/FilesPane.vue';
@@ -196,14 +246,28 @@ import * as monaco from 'monaco-editor';
 import logger from '@/utils/logger';
 import packageJson from '../package.json';
 
-const EXPORT_FORMATS = [
-  { value: 'postgres', label: 'PostgreSQL' },
-  { value: 'mysql', label: 'MySQL' },
-  { value: 'mssql', label: 'SQL Server' },
-  { value: 'oracle', label: 'Oracle' },
-] as const;
-
-type ExportFormat = typeof EXPORT_FORMATS[number]['value'];
+// dbml.db: SQL, document and vector targets (DBML-X), all exported by the API.
+const EXPORT_GROUPS = [
+  { label: 'SQL', targets: [
+    { value: 'postgres', label: 'PostgreSQL' },
+    { value: 'mysql', label: 'MySQL' },
+    { value: 'mssql', label: 'SQL Server' },
+    { value: 'oracle', label: 'Oracle' },
+  ] },
+  { label: 'Document', targets: [
+    { value: 'mongodb', label: 'MongoDB ($jsonSchema + indexes)' },
+  ] },
+  { label: 'Vector', targets: [
+    { value: 'pgvector', label: 'pgvector (PostgreSQL)' },
+    { value: 'qdrant', label: 'Qdrant' },
+    { value: 'pinecone', label: 'Pinecone' },
+  ] },
+];
+const KIND_SWATCH: Record<string, string> = {
+  sql: 'var(--pf-color-primary)',
+  document: 'color-mix(in oklab, var(--pf-color-accent) 75%, #fff)',
+  vector: 'color-mix(in oklab, var(--pf-color-info) 40%, #fff)',
+};
 
 const parser = useParserStore();
 const project = useProjectStore();
@@ -221,21 +285,36 @@ function askAgent () {
   headerQuestion.value = '';
 }
 
-async function exportSql (format: ExportFormat) {
+async function exportTo (target: string) {
   try {
-    const r = await dbmlToSql(project.currentContent, format);
-    if (!r.sql) throw new Error(r.error || 'export failed');
-    const blob = new Blob([r.sql], { type: 'text/plain' });
+    const r = await exportSchema(project.currentContent, target);
+    if (!r.ok || !r.content) throw new Error(r.errors?.[0]?.message || r.error || 'export failed');
+    const blob = new Blob([r.content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `schema.${format}.sql`;
+    a.download = r.filename || `schema.${target}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   } catch (e) {
-    logger.warn('Export SQL failed:', e);
-    window.alert(`Export SQL failed: ${(e as Error).message}`);
+    logger.warn('Export failed:', e);
+    window.alert(`Export failed: ${(e as Error).message}`);
   }
+}
+
+const examples = ref<Record<string, Example>>({});
+onMounted(async () => {
+  try { examples.value = await getExamples(); } catch (e) { logger.warn('Could not load templates', e); }
+});
+function newFromTemplate (key: string) {
+  const ex = examples.value[key];
+  if (!ex) return;
+  const existing = new Set(Object.keys(project.files));
+  const base = ex.filename.replace(/\.dbml$/, '');
+  let path = `/${base}.dbml`;
+  let n = 2;
+  while (existing.has(path)) path = `/${base}-${n++}.dbml`;
+  project.addFile(path, ex.dbml);
 }
 
 function onImportSql (dbml: string) {

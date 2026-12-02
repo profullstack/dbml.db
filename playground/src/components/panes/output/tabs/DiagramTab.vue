@@ -90,6 +90,9 @@ function save () {
   --dg-card: var(--pf-color-surface); --dg-fg: var(--pf-color-ink); --dg-mute: var(--pf-color-ink-muted);
   --dg-head: var(--pf-color-primary); --dg-head-fg: var(--pf-color-on-primary); --dg-line: var(--pf-color-info);
   --dg-border: var(--pf-color-border); --dg-zebra: var(--color-gray-50);
+  /* DBML-X kinds: light headers with dark text in both color schemes. */
+  --dg-head-collection: color-mix(in oklab, var(--pf-color-accent) 75%, #fff); --dg-head-fg-collection: #1f1405;
+  --dg-head-vector: color-mix(in oklab, var(--pf-color-info) 40%, #fff); --dg-head-fg-vector: #0b1a2a;
 }
 .dg :deep(svg) { display: block; }
 .dg.fit :deep(svg) { width: 100%; height: auto; }

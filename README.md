@@ -114,6 +114,39 @@ https://dbml.db.pit.world.
 - Human review marketplace: let an agent request a paid review of its schema by
   a human DBA through c0mpute.com/humans. Not built.
 
+## DBML-X: SQL, document and vector databases
+
+DBML-X models document collections and vector indexes next to SQL tables, in
+plain DBML that any DBML tool still parses. A table's kind comes from its
+`Metadata` block, else from `Project.database_type` (MongoDB-like ->
+collection, Qdrant/Pinecone-like -> vector):
+
+```dbml
+Table orders {
+  _id objectId [pk]
+  "shipping.city" string      // nested field
+  items "object[]"            // array of objects
+  "items[].sku" string
+}
+Metadata Table orders { kind: 'collection' }
+
+Table chunks {
+  id uuid [pk]
+  embedding vector(1536) [not null]
+  lang varchar(8)             // payload, filterable
+  indexes { lang }
+}
+Metadata Table chunks { kind: 'vector', metric: 'cosine', index: 'hnsw' }
+```
+
+Review has rules for each kind (dimensions, metric, payload indexes, `_id`,
+orphan nested paths) and skips SQL-only rules for collections and vectors.
+`POST /api/v1/export {dbml, target}` (MCP `export_schema`, CLI
+`dbml export --to`) writes SQL for postgres/mysql/mssql/oracle, a mongosh script
+for MongoDB (`$jsonSchema` validators, indexes, Atlas Vector Search), pgvector
+DDL with an HNSW/IVFFlat index, and Qdrant and Pinecone configs. Starter
+schemas: `GET /api/v1/examples`. Code: `src/kinds.js`.
+
 ## Editor (`/playground/`)
 
 `playground/` is a fork of

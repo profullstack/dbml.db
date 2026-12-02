@@ -5,6 +5,7 @@ import {
   fromSql, format, InputError, parse, review, RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS, summarize, toSql, validate,
 } from './dbml.js';
 import { diagram } from './diagram.js';
+import { exportSchema, EXPORT_TARGET_NAMES } from './dbml.js';
 import { FREE_PER_DAY, PRICE_CENTS, startAsk } from './ask.js';
 import { accountByToken, getAccount, getQuestion } from './store.js';
 import { SYNTAX } from './syntax.js';
@@ -24,7 +25,7 @@ const run = (fn) => async (args) => {
 
 export const TOOL_NAMES = [
   'validate_dbml', 'parse_dbml', 'summarize_dbml', 'diagram_dbml', 'review_dbml', 'format_dbml',
-  'dbml_to_sql', 'sql_to_dbml', 'list_review_rules', 'dbml_syntax',
+  'dbml_to_sql', 'export_schema', 'sql_to_dbml', 'list_review_rules', 'dbml_syntax',
   'ask_dba', 'ask_dba_result',
 ];
 
@@ -50,7 +51,7 @@ export function buildMcpServer({ token = null } = {}) {
       instructions:
         'dbml.db builds, validates, converts and reviews database schemas written in DBML. ' +
         'Typical loop: write DBML (dbml_syntax has the cheat sheet), validate_dbml until valid (errors carry line/column), ' +
-        'review_dbml and fix the findings, diagram_dbml to show the user an ER diagram (SVG), then dbml_to_sql for the target database. sql_to_dbml imports existing DDL. ' +
+        'review_dbml and fix the findings (SQL tables, document collections and vector indexes: DBML-X, see dbml_syntax), export_schema for MongoDB/pgvector/Qdrant/Pinecone, diagram_dbml to show the user an ER diagram (SVG), then dbml_to_sql for the target database. sql_to_dbml imports existing DDL. ' +
         'Those tools are deterministic and free; no AI model is called. ' +
         'ask_dba is the paid DBA agent: a plain-words answer to a database question, grounded in the same engine (needs a Bearer token and a balance).',
     },
@@ -93,6 +94,11 @@ export function buildMcpServer({ token = null } = {}) {
     description: `Convert DBML to SQL DDL for ${SQL_EXPORT_DIALECTS.join(', ')}.`,
     inputSchema: { dbml: dbmlArg, dialect: z.enum(SQL_EXPORT_DIALECTS).default('postgres') },
   }, run(({ dbml, dialect }) => toSql(dbml, dialect)));
+
+  server.registerTool('export_schema', {
+    description: 'Export a schema to any target: SQL DDL (postgres, mysql, mssql, oracle), a document database (mongodb: collections with $jsonSchema validators, indexes and Atlas Vector Search), or a vector database (pgvector DDL + HNSW index, qdrant collection + payload indexes, pinecone index config). Collections and vector indexes are DBML-X: plain DBML with Metadata Table t { kind: \'collection\' | \'vector\' } (see dbml_syntax). Returns {ok, target, kind, filename, content}.',
+    inputSchema: { dbml: dbmlArg, target: z.enum(EXPORT_TARGET_NAMES).default('postgres') },
+  }, run(({ dbml, target }) => exportSchema(dbml, target)));
 
   server.registerTool('sql_to_dbml', {
     description: `Convert SQL DDL (CREATE TABLE ...) to DBML. Dialects: ${SQL_IMPORT_DIALECTS.join(', ')} (schemarb = Rails schema.rb).`,

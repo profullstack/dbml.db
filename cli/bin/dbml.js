@@ -18,6 +18,7 @@ usage:
   dbml parse <file|->                    JSON model (tables, columns, refs, enums)
   dbml summary <file|->                  counts and a per-table outline
   dbml diagram <file|-> > schema.svg     ER diagram as SVG
+  dbml export <file|-> --to <target>     postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone
   dbml review <file|-> [--rules a,b]     deterministic schema review, score 0-100
   dbml format <file|->                   canonical DBML
   dbml to-sql <file|-> [--dialect postgres|mysql|mssql|oracle]
@@ -199,6 +200,13 @@ async function main() {
       const r = await call('POST', '/api/v1/dbml-to-sql', { dbml: await readSource(file), dialect });
       if (!r.ok) return printErrors(r.errors, file), 1;
       process.stdout.write(json ? JSON.stringify(r, null, 2) + '\n' : r.sql);
+      return 0;
+    }
+    case 'export': {
+      const to = typeof flags.to === 'string' ? flags.to : dialect;
+      const r = await call('POST', '/api/v1/export', { dbml: await readSource(file), target: to });
+      if (!r.ok) return printErrors(r.errors, file), 1;
+      process.stdout.write(json ? JSON.stringify(r, null, 2) + '\n' : r.content);
       return 0;
     }
     case 'from-sql': {

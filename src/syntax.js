@@ -67,4 +67,39 @@ Schemas: write schema.table (e.g. Table auth.users { ... }); the default is publ
 Column settings: pk, primary key, null, not null, unique, increment, default: <value>, note: '...', ref: <rel> <table>.<column>
 Index settings: pk, unique, name: '...', type: btree|hash, note: '...'
 Ref settings: delete|update: cascade | restrict | set null | set default | no action
+
+DBML-X (dbml.db): document collections and vector indexes, still plain DBML.
+A table's kind comes from a Metadata block, else from Project database_type
+(MongoDB/Couch/Firestore/DynamoDB -> collection; Qdrant/Pinecone/Weaviate/Milvus/Chroma -> vector).
+
+Table orders {
+  _id objectId [pk]
+  customer_id objectId [ref: > customers._id]
+  shipping object
+  "shipping.city" string          // nested field: quoted dotted path
+  items "object[]"                // array of objects (T[])
+  "items[].sku" string [not null] // field inside each array element
+}
+Metadata Table orders {
+  kind: 'collection'              // table (default) | collection | vector
+  validation: 'strict'            // MongoDB validationLevel (default moderate)
+}
+
+Table chunks {
+  id uuid [pk]
+  content text
+  embedding vector(1536) [not null] // dimensions in the type
+  lang varchar(8)                   // payload: filterable; index it
+  indexes { lang }
+}
+Metadata Table chunks {
+  kind: 'vector'
+  metric: 'cosine'                // cosine | dot | euclidean
+  index: 'hnsw'                   // hnsw | ivfflat | flat | diskann
+  // vector_field: 'embedding'    // when there is more than one vector column
+}
+
+Export targets: postgres, mysql, mssql, oracle (SQL); mongodb ($jsonSchema
+validators, indexes, Atlas Vector Search); pgvector (DDL + HNSW/IVFFlat index);
+qdrant (collection + payload indexes); pinecone (index config).
 `;

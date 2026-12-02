@@ -6,6 +6,7 @@
  * deterministic: the same schema always gets the same findings, no model call.
  */
 import { Parser, exporter, importer } from '@dbml/core';
+import { EXPORT_TARGETS, KIND_RULES, SQL_ONLY_RULES, classify, kindFindings, tableKind } from './kinds.js';
 
 export const MAX_INPUT_BYTES = 512 * 1024;
 
@@ -94,6 +95,14 @@ function qualified(schemaName, tableName) {
   return schemaName && schemaName !== 'public' ? `${schemaName}.${tableName}` : tableName;
 }
 
+/** `Metadata Table x { k: v }` as {k: v}: the DBML-X kind and settings live here. */
+function plainMetadata(meta) {
+  if (!meta || typeof meta !== 'object') return {};
+  const out = {};
+  for (const [k, v] of Object.entries(meta)) out[k] = v && typeof v === 'object' && 'value' in v ? v.value : v;
+  return out;
+}
+
 /** The parsed database as plain JSON an agent can read. */
 function model(db) {
   const tables = [];
@@ -107,6 +116,7 @@ function model(db) {
         schema: s.name,
         alias: t.alias || null,
         note: t.note || null,
+        metadata: plainMetadata(t.metadata),
         ...pos(t.token),
         columns: t.fields.map((f) => ({
           name: f.name,
@@ -166,7 +176,10 @@ export function parse(dbml) {
     if (err instanceof InputError) throw err;
     return { valid: false, errors: diagnostics(err), model: null };
   }
-  return { valid: true, errors: [], model: model(db) };
+  const mdl = model(db);
+  const kinds = new Map(classify(mdl).map((k) => [k.name, k]));
+  for (const t of mdl.tables) { t.kind = kinds.get(t.name).kind; t.vector = kinds.get(t.name).vector; }
+  return { valid: true, errors: [], model: mdl };
 }
 
 /** Counts and a short per-table outline. */
@@ -183,6 +196,8 @@ export function summarize(dbml) {
   }
   const tables = m.tables.map((t) => ({
     name: t.name,
+    kind: t.kind,
+    ...(t.vector ? { vector: t.vector } : {}),
     columns: t.columns.length,
     primary_key: primaryKey(t),
     indexes: t.indexes.length,
@@ -192,7 +207,7 @@ export function summarize(dbml) {
   }));
   const text = [
     `${m.tables.length} tables, ${m.refs.length} refs, ${m.enums.length} enums, ${m.tables.reduce((n, t) => n + t.indexes.length, 0)} indexes`,
-    ...m.tables.map((t) => `- ${t.name} (${t.columns.map((c) => c.name + (c.pk ? '*' : '')).join(', ')})`),
+    ...m.tables.map((t) => `- ${t.kind === 'table' ? '' : `[${t.kind}${t.vector?.dimensions ? ` ${t.vector.dimensions}d ${t.vector.metric}` : ''}] `}${t.name} (${t.columns.map((c) => c.name + (c.pk ? '*' : '')).join(', ')})`),
     ...m.refs.map((r) => `- ref ${r.from.table}.${r.from.columns.join(',')} ${relSymbol(r)} ${r.to.table}.${r.to.columns.join(',')}`),
   ].join('\n');
   return {
@@ -207,6 +222,8 @@ export function summarize(dbml) {
         indexes: m.tables.reduce((n, t) => n + t.indexes.length, 0),
         enums: m.enums.length,
         table_groups: m.table_groups.length,
+        collections: m.tables.filter((t) => t.kind === 'collection').length,
+        vector_indexes: m.tables.filter((t) => t.kind === 'vector').length,
       },
       tables,
       refs: m.refs.map((r) => ({ from: `${r.from.table}.${r.from.columns.join(',')}`, to: `${r.to.table}.${r.to.columns.join(',')}`, kind: r.kind })),
@@ -250,6 +267,28 @@ export function toSql(dbml, dialect = 'postgres') {
 }
 
 /** True when text starts like DBML (after // comments), not SQL. */
+/** Every export target: the SQL dialects plus DBML-X's document and vector targets. */
+export const EXPORT_TARGET_NAMES = [...SQL_EXPORT_DIALECTS, ...Object.keys(EXPORT_TARGETS)];
+
+/** DBML -> {ok, target, kind, filename, content}. SQL dialects go through toSql. */
+export function exportSchema(dbml, target = 'postgres') {
+  const name = String(target || '').toLowerCase().trim();
+  const x = EXPORT_TARGETS[name] || EXPORT_TARGETS[{ mongo: 'mongodb', pg_vector: 'pgvector' }[name]];
+  if (!x) {
+    const r = toSql(dbml, name);
+    return { ok: r.ok, target: r.dialect, kind: 'table', filename: `schema.${r.dialect}.sql`, content: r.sql, errors: r.errors };
+  }
+  const p = parse(dbml);
+  if (!p.valid) return { ok: false, target: name, kind: x.kind, filename: null, content: null, errors: p.errors };
+  const sql = () => {
+    const r = toSql(dbml, 'postgres');
+    if (!r.ok) throw new InputError(r.errors[0]?.message || 'could not export to PostgreSQL');
+    return r.sql;
+  };
+  const key = Object.keys(EXPORT_TARGETS).find((k) => EXPORT_TARGETS[k] === x);
+  return { ok: true, target: key, kind: x.kind, filename: `schema.${x.extension}`, content: x.run(p.model, sql), errors: [] };
+}
+
 export const looksLikeDbml = (text) => /^\s*(\/\/[^\n]*\n\s*)*(Project|Table|Enum|Ref|TableGroup)\b/i.test(String(text || '')) && !/^\s*(\/\/[^\n]*\n\s*)*create\s/i.test(String(text || ''));
 export const DBML_NOT_SQL_HINT = 'input looks like DBML, not SQL; use /api/v1/dbml-to-sql';
 
@@ -307,6 +346,8 @@ export const RULES = [
   { id: 'missing_timestamps', severity: 'info', description: 'A table has no created_at/updated_at style column.' },
   { id: 'unused_enum', severity: 'info', description: 'An enum is declared but no column uses it.' },
   { id: 'wide_table', severity: 'info', description: 'A table has more than 40 columns.' },
+  // DBML-X: document collections and vector indexes (src/kinds.js).
+  ...KIND_RULES,
 ];
 const SEVERITY = Object.fromEntries(RULES.map((r) => [r.id, r.severity]));
 const WEIGHT = { error: 15, warning: 5, info: 1 };
@@ -357,8 +398,13 @@ export function review(dbml, { rules: only = null } = {}) {
   if (!p.valid) return { valid: false, errors: p.errors, score: null, findings: [], counts: null };
   const m = p.model;
   const findings = [];
+  const kindOf = new Map(m.tables.map((t) => [t.name, tableKind(t, m.project)]));
   const add = (rule, message, at = {}) => {
     if (only && !only.includes(rule)) return;
+    // SQL-only advice does not apply to collections and vector indexes.
+    const k = at.table ? kindOf.get(at.table) : 'table';
+    if (k && k !== 'table' && SQL_ONLY_RULES.has(rule)) return;
+    if (k === 'vector' && (rule === 'missing_timestamps' || rule === 'isolated_table')) return;
     findings.push({ rule, severity: SEVERITY[rule], message, table: at.table ?? null, column: at.column ?? null, line: at.line ?? null, column_number: at.col ?? null });
   };
   const byName = new Map(m.tables.map((t) => [t.name, t]));
@@ -498,8 +544,11 @@ export function review(dbml, { rules: only = null } = {}) {
   if (plural && plural < multiWord.length && multiWord.length >= 3) {
     add('table_naming_inconsistent', `Table names mix singular and plural (${plural} plural, ${multiWord.length - plural} singular).`);
   }
-  const cStyles = mixedStyles(m.tables.flatMap((t) => t.columns.map((c) => c.name)));
+  // A document path's style is its last segment's ("items[].sku" -> sku); _id is the database's, not ours.
+  const cStyles = mixedStyles(m.tables.flatMap((t) => t.columns.map((c) => c.name.split('.').pop().replace(/\[\]$/, '').replace(/^_+/, ''))));
   if (cStyles) add('column_naming_inconsistent', `Column names mix styles: ${Object.entries(cStyles).map(([k, v]) => `${v} ${k}`).join(', ')}.`);
+
+  kindFindings(m, add);
 
   const order = { error: 0, warning: 1, info: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity] || (a.line ?? 1e9) - (b.line ?? 1e9));

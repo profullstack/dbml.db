@@ -18,6 +18,13 @@ const GAP_Y = 30;
 const MARGIN = 24;
 const MAX_PER_COLUMN = 6;
 
+/** Header color per DBML-X kind; pages can override each with a CSS variable. */
+const HEAD_FILL = {
+  table: 'var(--dg-head,#a6ff1a)',
+  collection: 'var(--dg-head-collection,#f0a54a)',
+  vector: 'var(--dg-head-vector,#b48cff)',
+};
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Depth of each table: parents (referenced tables) get smaller numbers. */
@@ -49,17 +56,24 @@ function depths(tables, refs) {
 function boxFor(t) {
   const rows = t.columns.map((c) => {
     const flags = [c.pk ? 'PK' : '', c.unique && !c.pk ? 'UQ' : '', c.not_null && !c.pk ? 'NN' : ''].filter(Boolean).join(' ');
-    return { name: c.name, type: c.type, flags, pk: c.pk };
+    // Document paths ("address.city", "items[].sku") draw indented under their parent.
+    const parts = c.name.split('.');
+    const label = parts.length > 1 ? `${'  '.repeat(parts.length - 2)}\u2514 ${parts[parts.length - 1]}` : c.name;
+    return { name: c.name, label, type: c.type, flags, pk: c.pk };
   });
-  const nameW = Math.max(...rows.map((r) => r.name.length), 4);
+  const kind = t.kind || 'table';
+  const badge = kind === 'collection' ? 'collection'
+    : kind === 'vector' ? `vector${t.vector?.dimensions ? ` ${t.vector.dimensions}d` : ''}${t.vector?.metric ? ` ${t.vector.metric}` : ''}`
+      : '';
+  const nameW = Math.max(...rows.map((r) => r.label.length), 4);
   const typeW = Math.max(...rows.map((r) => r.type.length), 0);
   const flagW = Math.max(...rows.map((r) => r.flags.length), 0);
   const width = Math.max(
-    t.name.length * (CHAR + 0.6) + PAD_X * 2,
+    t.name.length * (CHAR + 0.6) + PAD_X * 2 + (badge ? badge.length * 6.6 + 16 : 0),
     (nameW + typeW + flagW) * CHAR + PAD_X * 2 + 24 + (flagW ? 12 : 0),
     150,
   );
-  return { name: t.name, rows, nameW, typeW, width: Math.ceil(width), height: HEAD + Math.max(rows.length, 1) * ROW + 6 };
+  return { name: t.name, kind, badge, rows, nameW, typeW, width: Math.ceil(width), height: HEAD + Math.max(rows.length, 1) * ROW + 6 };
 }
 
 /** Lay the model out: returns boxes with x/y and the overall size. */
@@ -146,7 +160,7 @@ export function renderSvg(model) {
       const y = b.y + HEAD + i * ROW + ROW / 2 + 7;
       return (
         (i % 2 ? `<rect x="${b.x + 1}" y="${b.y + HEAD + i * ROW}" width="${b.width - 2}" height="${ROW}" fill="var(--dg-zebra,#ffffff08)"/>` : '') +
-        `<text x="${b.x + PAD_X}" y="${y}" class="${r.pk ? 'pk' : 'col'}">${esc(r.name)}</text>` +
+        `<text x="${b.x + PAD_X}" y="${y}" class="${r.pk ? 'pk' : 'col'}">${esc(r.label)}</text>` +
         `<text x="${typeX}" y="${y}" class="type">${esc(r.type)}</text>` +
         (r.flags ? `<text x="${b.x + b.width - PAD_X}" y="${y}" text-anchor="end" class="flag">${esc(r.flags)}</text>` : '')
       );
@@ -154,13 +168,15 @@ export function renderSvg(model) {
     return (
       `<g class="table"><title>${esc(b.name)}</title>` +
       `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="8" fill="var(--dg-card,#141812)" stroke="var(--dg-border,#3a4433)"/>` +
-      `<path d="M${b.x} ${b.y + HEAD}V${b.y + 8}a8 8 0 0 1 8 -8H${b.x + b.width - 8}a8 8 0 0 1 8 8V${b.y + HEAD}Z" fill="var(--dg-head,#a6ff1a)"/>` +
-      `<text x="${b.x + PAD_X}" y="${b.y + 20}" class="name">${esc(b.name)}</text>${rows}</g>`
+      `<path d="M${b.x} ${b.y + HEAD}V${b.y + 8}a8 8 0 0 1 8 -8H${b.x + b.width - 8}a8 8 0 0 1 8 8V${b.y + HEAD}Z" fill="${HEAD_FILL[b.kind] || HEAD_FILL.table}"/>` +
+      `<text x="${b.x + PAD_X}" y="${b.y + 20}" class="name k-${b.kind}">${esc(b.name)}</text>` +
+      (b.badge ? `<text x="${b.x + b.width - PAD_X}" y="${b.y + 19}" text-anchor="end" class="badge k-${b.kind}">${esc(b.badge)}</text>` : '') +
+      `${rows}</g>`
     );
   }).join('');
   const style =
     `text{font:${FONT}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:var(--dg-fg,#e7ecdf)}` +
-    `.name{font-weight:700;fill:var(--dg-head-fg,#0b0d0a)}.pk{font-weight:700}.type{fill:var(--dg-mute,#9aa594)}` +
+    `.name{font-weight:700;fill:var(--dg-head-fg,#0b0d0a)}.badge{font-size:11px;fill:var(--dg-head-fg,#0b0d0a);opacity:.8}.k-collection{fill:var(--dg-head-fg-collection,#0b0d0a)}.k-vector{fill:var(--dg-head-fg-vector,#0b0d0a)}.pk{font-weight:700}.type{fill:var(--dg-mute,#9aa594)}` +
     `.flag{font-size:11px;fill:var(--dg-mute,#9aa594)}.card{font-size:12px;font-weight:700;fill:var(--dg-line,#7cc4ff)}`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="ER diagram: ${model.tables.length} tables, ${model.refs.length} relationships">` +
