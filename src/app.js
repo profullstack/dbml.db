@@ -15,7 +15,7 @@ import { SYNTAX } from './syntax.js';
 import { docsPage, homePage, SITE } from './pages.js';
 import { VERSION } from './version.js';
 import { createPaywall } from './pay.js';
-import { mountAsk } from './askroutes.js';
+import { mountAsk, mountAuth } from './askroutes.js';
 import { openStore } from './store.js';
 
 export const app = new Hono();
@@ -68,6 +68,7 @@ app.options('/mcp', (c) => c.body(null, 204));
 
 // Ask (pay as you go answers), top-ups, operator API. Before the /api/* 404.
 openStore();
+mountAuth(app);
 mountAsk(app);
 
 /** Read the input from JSON ({dbml}/{sql}/{input}) or a raw text body. */

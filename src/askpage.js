@@ -176,6 +176,7 @@ export function askSignedOut() {
   <button id="signupbtn" class="ask" type="submit">Get my personal link</button>
 </form>
 <div id="status" class="status" aria-live="polite"></div>
+<p>Or <a class="ask" href="/signin?next=/ask">sign in with CoinPay</a>: one account on every device. Signing in the first time creates it; your password stays with CoinPay.</p>
 <p>Already have a link? Open it again and you are back.</p>
 <p><a href="/">About dbml.db</a></p>`;
   const js = `<script>

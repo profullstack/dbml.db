@@ -162,6 +162,7 @@
           >
             DBML syntax
           </a>
+          <AccountMenu @error="signinError = $event" />
           <a
             href="https://github.com/profullstack/dbml.db"
             target="_blank"
@@ -179,6 +180,20 @@
         </div>
       </div>
     </header>
+
+    <div
+      v-if="signinError"
+      class="flex-shrink-0 bg-red-50 border-b border-red-200 px-4 py-1.5 text-xs text-red-800 flex items-center gap-2"
+      role="alert"
+    >
+      <span>{{ signinError }}</span>
+      <button
+        class="ml-auto underline cursor-pointer"
+        @click="signinError = ''"
+      >
+        Dismiss
+      </button>
+    </div>
 
     <div
       v-if="project.isLarge"
@@ -242,26 +257,32 @@ import FilesPane from '@/components/panes/files/FilesPane.vue';
 import EditorPane from '@/components/panes/editor/EditorPane.vue';
 import OutputPane from '@/components/panes/output/OutputPane.vue';
 import ImportSqlModal from '@/components/ImportSqlModal.vue';
+import AccountMenu from '@/components/AccountMenu.vue';
+
+const signinError = ref('');
 import * as monaco from 'monaco-editor';
 import logger from '@/utils/logger';
 import packageJson from '../package.json';
 
 // dbml.db: SQL, document and vector targets (DBML-X), all exported by the API.
 const EXPORT_GROUPS = [
-  { label: 'SQL', targets: [
-    { value: 'postgres', label: 'PostgreSQL' },
-    { value: 'mysql', label: 'MySQL' },
-    { value: 'mssql', label: 'SQL Server' },
-    { value: 'oracle', label: 'Oracle' },
-  ] },
-  { label: 'Document', targets: [
-    { value: 'mongodb', label: 'MongoDB ($jsonSchema + indexes)' },
-  ] },
-  { label: 'Vector', targets: [
-    { value: 'pgvector', label: 'pgvector (PostgreSQL)' },
-    { value: 'qdrant', label: 'Qdrant' },
-    { value: 'pinecone', label: 'Pinecone' },
-  ] },
+  { label: 'SQL',
+    targets: [
+      { value: 'postgres', label: 'PostgreSQL' },
+      { value: 'mysql', label: 'MySQL' },
+      { value: 'mssql', label: 'SQL Server' },
+      { value: 'oracle', label: 'Oracle' },
+    ] },
+  { label: 'Document',
+    targets: [
+      { value: 'mongodb', label: 'MongoDB ($jsonSchema + indexes)' },
+    ] },
+  { label: 'Vector',
+    targets: [
+      { value: 'pgvector', label: 'pgvector (PostgreSQL)' },
+      { value: 'qdrant', label: 'Qdrant' },
+      { value: 'pinecone', label: 'Pinecone' },
+    ] },
 ];
 const KIND_SWATCH: Record<string, string> = {
   sql: 'var(--pf-color-primary)',

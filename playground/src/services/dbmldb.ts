@@ -9,6 +9,17 @@ export const pendingQuestion = ref('');
 export const API = (import.meta.env.VITE_DBML_API as string | undefined)?.replace(/\/$/, '') ?? '';
 export const SITE = API || window.location.origin;
 
+type Diag = { message?: string; line?: number | null; column?: number | null };
+/** The API's {error} or {errors:[{message,line,column}], hint} as one readable message. */
+function errorText (body: unknown): string {
+  const b = (body || {}) as { error?: string; errors?: Diag[]; hint?: string };
+  if (b.error) return b.error;
+  const lines = (b.errors || []).slice(0, 5).map((d) => `${d.line ? `Line ${d.line}${d.column ? `:${d.column}` : ''}: ` : ''}${d.message || 'error'}`);
+  if ((b.errors || []).length > 5) lines.push(`(${(b.errors || []).length - 5} more)`);
+  if (b.hint) lines.push(b.hint);
+  return lines.join('\n');
+}
+
 async function json<T> (path: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(API + path, {
     credentials: 'same-origin',
@@ -19,11 +30,13 @@ async function json<T> (path: string, init: RequestInit = {}): Promise<T> {
     },
   });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((body as { error?: string }).error || `HTTP ${r.status}`);
+  if (!r.ok) throw new Error(errorText(body) || `HTTP ${r.status}`);
   return body as T;
 }
 
-export interface DiagramResult { valid: boolean; errors: { message: string; line: number | null }[]; svg: string | null; tables?: number; refs?: number }
+export interface DiagramResult {
+  valid: boolean; errors: { message: string; line: number | null }[]; svg: string | null; tables?: number; refs?: number;
+}
 export const diagram = (dbml: string) => json<DiagramResult>('/api/v1/diagram', {
   method: 'POST',
   body: JSON.stringify({ dbml }),
@@ -31,25 +44,32 @@ export const diagram = (dbml: string) => json<DiagramResult>('/api/v1/diagram', 
 
 // Import/Export SQL go through the server so the browser never downloads
 // @dbml/core's SQL parsers (~15 MB, too slow through the gateway).
-export const sqlToDbml = (sql: string, dialect: string) => json<{ ok?: boolean; dbml?: string; error?: string }>('/api/v1/sql-to-dbml', {
+export const sqlToDbml = (sql: string, dialect: string) => json<{ ok?: boolean; dbml?: string; error?: string; warnings?: { line: number; message: string }[] }>('/api/v1/sql-to-dbml', {
   method: 'POST',
   body: JSON.stringify({ sql, dialect }),
 });
-export interface ExportResult { ok: boolean; target: string; kind: string; filename: string | null; content: string | null; errors?: { message: string }[]; error?: string }
+export interface ExportResult {
+  ok: boolean; target: string; kind: string; filename: string | null; content: string | null; errors?: { message: string }[]; error?: string;
+}
 /** Any target: postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone (POST /api/v1/export). */
 export const exportSchema = (dbml: string, target: string) => json<ExportResult>('/api/v1/export', {
   method: 'POST',
   body: JSON.stringify({ dbml, target }),
 });
 
-export interface Example { label: string; filename: string; dbml: string }
+export interface Example {
+  label: string; filename: string; dbml: string;
+}
 /** Starter schemas for SQL, document and vector databases (GET /api/v1/examples). */
 export const getExamples = () => json<Record<string, Example>>('/api/v1/examples');
 
-export interface Account { id: string; name?: string; balance_cents: number; price_cents: number; free_left?: number; free_per_day?: number }
+export interface Account {
+  id: string; name: string; coinpay?: boolean; balance_cents: number; price_cents: number; free_left?: number; free_per_day?: number;
+}
 export const me = async (): Promise<Account | null> => {
   try { return await json<Account>('/api/me'); } catch { return null; }
 };
+export const signout = () => json<{ ok: boolean }>('/api/signout', { method: 'POST', body: '{}' });
 export const signup = () => json<{ link?: string; url?: string }>('/api/signup', {
   method: 'POST',
   body: '{}',
@@ -59,20 +79,24 @@ export const topup = (amount: number) => json<{ url?: string; checkout_url?: str
   body: JSON.stringify({ amount }),
 });
 
-export interface Question { id: string; status: 'working' | 'answered' | 'failed'; answer: string | null; error: string | null }
+export interface Question {
+  id: string; status: 'working' | 'answered' | 'failed'; answer: string | null; error: string | null;
+}
 export const ask = (question: string, schema: string) => json<{ id: string }>('/api/ask', {
   method: 'POST',
   body: JSON.stringify({ question, schema }),
 });
 export const question = (id: string) => json<Question>(`/api/ask/${encodeURIComponent(id)}`);
 
-export interface Tool { name: string; description?: string }
+export interface Tool {
+  name: string; description?: string;
+}
 export async function mcpTools (): Promise<Tool[]> {
   const r = await fetch(API + '/mcp', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
+      'accept': 'application/json, text/event-stream',
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
   });

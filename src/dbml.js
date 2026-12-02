@@ -6,6 +6,7 @@
  * deterministic: the same schema always gets the same findings, no model call.
  */
 import { Parser, exporter, importer } from '@dbml/core';
+import { normalizeSql } from './sqlfix.js';
 import { EXPORT_TARGETS, KIND_RULES, SQL_ONLY_RULES, classify, kindFindings, tableKind } from './kinds.js';
 
 export const MAX_INPUT_BYTES = 512 * 1024;
@@ -299,6 +300,13 @@ export function fromSql(sql, dialect = 'postgres') {
   try {
     return { ok: true, dialect: d, dbml: importer.import(sql, d), errors: [] };
   } catch (err) {
+    // Forgiving second pass: DBML [settings] or inline INDEX mixed into SQL.
+    const fixed = normalizeSql(sql, d);
+    if (fixed.notes.length) {
+      try {
+        return { ok: true, dialect: d, dbml: importer.import(fixed.sql, d), errors: [], warnings: fixed.notes };
+      } catch { /* report the original error below */ }
+    }
     const out = { ok: false, dialect: d, dbml: null, errors: diagnostics(err) };
     if (looksLikeDbml(sql)) out.hint = DBML_NOT_SQL_HINT;
     return out;

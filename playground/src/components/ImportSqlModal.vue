@@ -52,7 +52,7 @@
           <!-- Error -->
           <p
             v-if="error"
-            class="text-xs text-red-600 bg-red-50 rounded px-2 py-1.5"
+            class="text-xs text-red-600 bg-red-50 rounded px-2 py-1.5 whitespace-pre-wrap font-mono"
           >
             {{ error }}
           </p>
@@ -113,7 +113,9 @@ async function doImport () {
   try {
     const r = await sqlToDbml(sqlContent.value, selectedFormat.value);
     if (!r.dbml) throw new Error(r.error || 'Import failed. Check that your SQL matches the selected format.');
-    emit('import', r.dbml);
+    // Fixes the importer made (DBML [settings] in SQL, inline INDEX, ADD COLUMN) stay visible as comments.
+    const notes = (r.warnings || []).map((w) => `// line ${w.line}: ${w.message}`);
+    emit('import', notes.length ? `// Imported from ${selectedFormat.value} with fixes:\n${notes.join('\n')}\n\n${r.dbml}` : r.dbml);
     emit('update:modelValue', false);
     sqlContent.value = '';
   } catch (e) {
