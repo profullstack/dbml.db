@@ -6,6 +6,7 @@ import {
   SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS, summarize, toSql, validate,
 } from './dbml.js';
 import { handleMcp, TOOL_NAMES } from './mcp.js';
+import { diagram } from './diagram.js';
 import { SYNTAX } from './syntax.js';
 import { docsPage, homePage, SITE } from './pages.js';
 import { VERSION } from './version.js';
@@ -98,6 +99,7 @@ validateFn.always200 = true;
 
 app.post('/api/v1/validate', api('dbml', validateFn));
 app.post('/api/v1/parse', api('dbml', (t) => parse(t)));
+app.post('/api/v1/diagram', api('dbml', (t) => diagram(t)));
 app.post('/api/v1/summary', api('dbml', (t) => summarize(t)));
 app.post('/api/v1/review', api('dbml', (t, b) => review(t, { rules: Array.isArray(b.rules) ? b.rules : b.rules ? String(b.rules).split(',') : null })));
 app.post('/api/v1/format', api('dbml', (t) => format(t)));
@@ -122,6 +124,7 @@ app.get('/api/v1', (c) => c.json({
   endpoints: {
     'POST /api/v1/validate': '{dbml} -> {valid, errors[]}',
     'POST /api/v1/parse': '{dbml} -> {valid, errors[], model}',
+    'POST /api/v1/diagram': '{dbml} -> {valid, errors[], svg} (ER diagram as SVG)',
     'POST /api/v1/summary': '{dbml} -> {valid, summary}',
     'POST /api/v1/review': '{dbml, rules?} -> {valid, score, counts, findings[]}',
     'POST /api/v1/format': '{dbml} -> {ok, dbml}',
@@ -176,11 +179,12 @@ export function llmsTxt() {
 - Docs: ${SITE}docs
 - MCP (streamable HTTP): ${SITE}mcp  tools: ${TOOL_NAMES.join(', ')}
 - API index: ${SITE}api/v1
-- CLI: npm i -g @profullstack/dbml  (dbml validate|parse|summary|review|format|to-sql|from-sql|rules|syntax|mcp)
+- CLI: npm i -g @profullstack/dbml  (dbml validate|parse|summary|diagram|review|format|to-sql|from-sql|rules|syntax|mcp)
 
 ## API (POST JSON, or a raw text body with ?dialect=)
 - /api/v1/validate {dbml} -> {valid, errors:[{message,line,column,end_line,end_column,code}]}
 - /api/v1/parse {dbml} -> {valid, errors, model:{project,tables,refs,enums,table_groups}}
+- /api/v1/diagram {dbml} -> {valid, errors, svg}  (ER diagram: tables, columns, refs with cardinality)
 - /api/v1/summary {dbml} -> {valid, summary:{counts,tables,refs,enums,text}}
 - /api/v1/review {dbml, rules?} -> {valid, score, counts, findings:[{rule,severity,message,table,column,line}]}
 - /api/v1/format {dbml} -> {ok, dbml}

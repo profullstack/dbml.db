@@ -17,6 +17,7 @@ usage:
   dbml validate <file|->                 syntax + semantic errors with line:column
   dbml parse <file|->                    JSON model (tables, columns, refs, enums)
   dbml summary <file|->                  counts and a per-table outline
+  dbml diagram <file|-> > schema.svg     ER diagram as SVG
   dbml review <file|-> [--rules a,b]     deterministic schema review, score 0-100
   dbml format <file|->                   canonical DBML
   dbml to-sql <file|-> [--dialect postgres|mysql|mssql|oracle]
@@ -155,6 +156,13 @@ async function main() {
       if (!r.valid) return printErrors(r.errors, file), 1;
       if (cmd === 'summary' && !json) console.log(r.summary.text);
       else console.log(JSON.stringify(cmd === 'parse' && !json ? r.model : r, null, 2));
+      return 0;
+    }
+    case 'diagram': {
+      const r = await call('POST', '/api/v1/diagram', { dbml: await readSource(file) });
+      if (!r.valid) return printErrors(r.errors, file), 1;
+      if (json) console.log(JSON.stringify(r, null, 2));
+      else process.stdout.write(r.svg + '\n');
       return 0;
     }
     case 'review': {
