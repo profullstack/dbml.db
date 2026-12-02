@@ -42,7 +42,11 @@ app.use(
       { path: '/robots.txt', open: true },
       { path: '/llms.txt', open: true },
       { path: '/hooks/', open: true },
+      // Trailing slash = prefix match (exact match without it): the editor loads ~30 assets.
       { path: '/playground', open: true },
+      { path: '/playground/', open: true },
+      // The editor redraws the diagram on every pause in typing.
+      { path: '/api/v1/diagram', limit: 300 },
     ],
   }),
 );

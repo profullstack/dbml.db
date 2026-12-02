@@ -182,6 +182,15 @@ test('diagram is on the API and MCP', async () => {
   assert.ok(TOOL_NAMES.includes('diagram_dbml'));
 });
 
+test('editor assets are never rate limited', async () => {
+  // The editor loads ~30 files; a non-prefix rule once metered them and 402d the second load.
+  const limit = Number(process.env.RATE_LIMIT_PER_MIN || 60);
+  for (let i = 0; i < limit + 10; i++) {
+    const r = await app.request('/playground/assets/x.js', { headers: { 'x-forwarded-for': '203.0.113.9' } });
+    assert.ok(![402, 429].includes(r.status), `request ${i} was throttled (${r.status})`);
+  }
+});
+
 test('/playground redirects to the editor', async () => {
   const r = await app.request('/playground');
   assert.equal(r.status, 301);
