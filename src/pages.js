@@ -106,7 +106,7 @@ async function layout({ title, description, path = '/' }, body, script = '') {
 <script type="module" data-webmcp src="https://cdn.jsdelivr.net/npm/@profullstack/webmcp@0.2.1/src/embed.js" data-mcp="/mcp" data-pages='{"home":"/","docs":"/docs"}'></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/#playground">Playground</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
+<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/playground/">Editor</a><a href="/#playground">Playground</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
 <main>${body}</main>
 ${site}
 ${pit}
@@ -316,7 +316,7 @@ export async function homePage() {
 <h1>DBML for AI agents</h1>
 <p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
 
-<p><a class="askbig" href="#dba">Ask the DBA agent</a></p>
+<p><a class="askbig" href="#dba">Ask the DBA agent</a> <a href="/playground/">Open the full editor</a> (multi-file DBML, live errors, ER diagram, Ask AI and MCP)</p>
 <p class="lede">A DBA as a service: an AI agent that answers database questions in plain words, grounded in an exact check of your schema (the same review engine as the API), so table names, findings and SQL are real. Pay as you go: ${h(priceText())} a question from a prepaid balance, no subscription. Agents can ask it too, over the API and MCP.</p>
 
 <div class="cards">

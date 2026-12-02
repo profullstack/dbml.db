@@ -9,3 +9,5 @@ deploy
 .claude
 data
 bin
+playground/node_modules
+playground/dist

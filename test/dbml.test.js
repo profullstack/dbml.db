@@ -181,3 +181,9 @@ test('diagram is on the API and MCP', async () => {
   const { TOOL_NAMES } = await import('../src/mcp.js');
   assert.ok(TOOL_NAMES.includes('diagram_dbml'));
 });
+
+test('/playground redirects to the editor', async () => {
+  const r = await app.request('/playground');
+  assert.equal(r.status, 301);
+  assert.equal(r.headers.get('location'), '/playground/');
+});

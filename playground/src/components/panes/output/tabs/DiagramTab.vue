@@ -1,0 +1,95 @@
+<!-- dbml.db addition: ER diagram of the file open in the editor (POST /api/v1/diagram). -->
+<template>
+  <div class="h-full flex flex-col">
+    <div class="flex items-center gap-2 px-3 py-1.5 border-b border-gray-200 text-xs text-gray-600">
+      <span
+        class="flex-1"
+        aria-live="polite"
+      >{{ info }}</span>
+      <button
+        class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50"
+        :class="fit ? 'bg-gray-100' : ''"
+        @click="fit = !fit"
+      >
+        {{ fit ? 'Full size' : 'Fit' }}
+      </button>
+      <button
+        class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50 disabled:opacity-50"
+        :disabled="!svg"
+        @click="save"
+      >
+        Download SVG
+      </button>
+    </div>
+    <div
+      class="flex-1 overflow-auto p-3 dg"
+      :class="fit ? 'fit' : ''"
+    >
+      <!-- eslint-disable-next-line vue/no-v-html -- server-escaped SVG from our own renderer -->
+      <div
+        v-if="svg"
+        v-html="svg"
+      />
+      <p
+        v-else
+        class="text-sm text-gray-500"
+      >
+        {{ message }}
+      </p>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, watch, onBeforeUnmount } from 'vue';
+import { debounce } from 'lodash-es';
+import { useProjectStore } from '@/stores/projectStore';
+import { diagram } from '@/services/dbmldb';
+
+const project = useProjectStore();
+const svg = ref('');
+const info = ref('');
+const message = ref('Drawing...');
+const fit = ref(true);
+let seq = 0;
+
+async function draw () {
+  const mine = ++seq;
+  try {
+    const r = await diagram(project.currentContent);
+    if (mine !== seq) return;
+    if (!r.valid) {
+      const e = r.errors[0];
+      info.value = svg.value ? 'Schema has an error, showing the last good diagram.' : '';
+      if (!svg.value) message.value = (e?.line ? `Line ${e.line}: ` : '') + (e?.message || 'invalid DBML');
+      return;
+    }
+    svg.value = r.svg || '';
+    info.value = `${project.currentFile}: ${r.tables} tables, ${r.refs} relationships`;
+  } catch (e) {
+    if (mine === seq) info.value = `Could not draw: ${(e as Error).message}`;
+  }
+}
+const later = debounce(draw, 700);
+watch(() => project.currentContent, later);
+watch(() => project.currentFile, () => { svg.value = ''; draw(); });
+draw();
+onBeforeUnmount(() => later.cancel());
+
+function save () {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([svg.value], { type: 'image/svg+xml' }));
+  a.download = `${project.currentFile.replace(/[^\w.-]+/g, '_').replace(/\.dbml$/, '')}.svg`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+</script>
+
+<style scoped>
+.dg {
+  --dg-card: #fff; --dg-fg: #1f2937; --dg-mute: #6b7280; --dg-head: #2563eb;
+  --dg-head-fg: #fff; --dg-line: #2563eb; --dg-border: #d1d5db; --dg-zebra: #f9fafb;
+}
+.dg :deep(svg) { display: block; }
+.dg.fit :deep(svg) { width: 100%; height: auto; }
+</style>
