@@ -1,4 +1,7 @@
 import { Hono } from 'hono';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { descriptor } from '@profullstack/footer';
 import { throttle } from '@profullstack/throttle/hono';
 import {
@@ -39,6 +42,7 @@ app.use(
       { path: '/robots.txt', open: true },
       { path: '/llms.txt', open: true },
       { path: '/hooks/', open: true },
+      { path: '/playground', open: true },
     ],
   }),
 );
@@ -156,6 +160,19 @@ app.get('/favicon.svg', (c) => c.body(FAVICON, 200, { 'content-type': 'image/svg
 app.get('/favicon.ico', (c) => c.body(FAVICON, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }));
 app.get('/health', (c) => c.json({ ok: true, version: VERSION }));
 app.get('/', async (c) => c.html(await homePage()));
+
+// The full editor: a fork of Holistics' DBML Playground (Apache-2.0) with Diagram,
+// Ask AI and MCP tabs, built into playground/dist by the Dockerfile.
+const PLAYGROUND_DIST = fileURLToPath(new URL('../playground/dist/', import.meta.url));
+app.get('/playground', (c) => c.redirect('/playground/', 301));
+app.use('/playground/assets/*', async (c, next) => { await next(); c.header('cache-control', 'public, max-age=31536000, immutable'); });
+app.use('/playground/*', serveStatic({
+  root: PLAYGROUND_DIST,
+  rewriteRequestPath: (p) => p.replace(/^\/playground/, ''),
+}));
+app.get('/playground/*', (c) => (existsSync(PLAYGROUND_DIST + 'index.html')
+  ? c.body(null, 302, { location: '/playground/' })
+  : c.text('The playground is not built here. Run: cd playground && npm ci && npx vite build', 404)));
 app.get('/docs', async (c) => c.html(await docsPage()));
 app.get('/llms.txt', (c) => c.text(llmsTxt(), 200, { 'content-type': 'text/plain; charset=utf-8' }));
 app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE}sitemap.xml\n`));

@@ -113,7 +113,25 @@ https://dbml.db.pit.world.
 
 - Human review marketplace: let an agent request a paid review of its schema by
   a human DBA through c0mpute.com/humans. Not built.
-- Diagram rendering (SVG) of a schema.
+
+## Editor (`/playground/`)
+
+`playground/` is a fork of
+[DBML Playground](https://github.com/holistics/dbml/tree/master/dbml-playground)
+by Holistics (Apache-2.0, see `playground/LICENSE` and `playground/NOTICE`;
+forked at upstream `b2ae4c1`). It keeps the multi-file Monaco editor, live
+diagnostics and parser views, and adds three tabs backed by this server:
+**Diagram** (`/api/v1/diagram`), **Ask AI** (the DBA agent, with one-click
+apply of a revised schema) and **MCP** (connect config and the live tool list).
+
+```sh
+cd playground && npm ci && VITE_DBML_API=https://dbml.db.pit.world npx vite  # dev on :3001
+cd playground && npx vite build                                              # served by src/app.js
+```
+
+The Dockerfile builds it in its own stage. To take upstream changes, diff a
+fresh upstream `dbml-playground/` against this directory; our changes are
+listed in `playground/NOTICE`.
 
 ## Credits and license
 

@@ -1,0 +1,67 @@
+// dbml.db additions: talk to the dbml.db API this playground is served from.
+// In dev (vite on :3001) set VITE_DBML_API=https://dbml.db.pit.world.
+export const API = (import.meta.env.VITE_DBML_API as string | undefined)?.replace(/\/$/, '') ?? '';
+export const SITE = API || window.location.origin;
+
+async function json<T> (path: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(API + path, {
+    credentials: 'same-origin',
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(init.headers || {}),
+    },
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((body as { error?: string }).error || `HTTP ${r.status}`);
+  return body as T;
+}
+
+export interface DiagramResult { valid: boolean; errors: { message: string; line: number | null }[]; svg: string | null; tables?: number; refs?: number }
+export const diagram = (dbml: string) => json<DiagramResult>('/api/v1/diagram', {
+  method: 'POST',
+  body: JSON.stringify({ dbml }),
+});
+
+export interface Account { id: string; name?: string; balance_cents: number; price_cents: number; free_left?: number; free_per_day?: number }
+export const me = async (): Promise<Account | null> => {
+  try { return await json<Account>('/api/me'); } catch { return null; }
+};
+export const signup = () => json<{ link?: string; url?: string }>('/api/signup', {
+  method: 'POST',
+  body: '{}',
+});
+export const topup = (amount: number) => json<{ url?: string; checkout_url?: string }>('/api/topup', {
+  method: 'POST',
+  body: JSON.stringify({ amount }),
+});
+
+export interface Question { id: string; status: 'working' | 'answered' | 'failed'; answer: string | null; error: string | null }
+export const ask = (question: string, schema: string) => json<{ id: string }>('/api/ask', {
+  method: 'POST',
+  body: JSON.stringify({ question, schema }),
+});
+export const question = (id: string) => json<Question>(`/api/ask/${encodeURIComponent(id)}`);
+
+export interface Tool { name: string; description?: string }
+export async function mcpTools (): Promise<Tool[]> {
+  const r = await fetch(API + '/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  const text = await r.text();
+  // Streamable HTTP may answer as SSE ("data: {...}") or plain JSON.
+  const line = text.split('\n').find((l) => l.startsWith('data:'));
+  const msg = JSON.parse(line ? line.slice(5) : text);
+  return msg.result?.tools ?? [];
+}
+
+/** The last ```dbml block in an answer, if any. */
+export function dbmlBlock (answer: string | null): string | null {
+  const all = [...(answer || '').matchAll(/```dbml\s*\n([\s\S]*?)```/gi)];
+  return all.length ? all[all.length - 1][1].trim() + '\n' : null;
+}
