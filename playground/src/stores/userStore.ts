@@ -12,6 +12,7 @@ export enum OutputTabId {
   Diagram = 'diagram',
   Ask = 'ask',
   Mcp = 'mcp',
+  LiveDb = 'livedb',
 }
 
 export interface UserPreferences {

@@ -112,3 +112,40 @@ export function dbmlBlock (answer: string | null): string | null {
   const all = [...(answer || '').matchAll(/```dbml\s*\n([\s\S]*?)```/gi)];
   return all.length ? all[all.length - 1][1].trim() + '\n' : null;
 }
+
+// ---- c0mpute databases (Postgres 17 + pgvector + PostGIS on the c0mpute network) ----
+export interface LiveDb {
+  name: string;
+  status: string;
+  url: string | null;
+  replicas: number;
+  progress?: string | null;
+  error?: string | null;
+  live?: { healthy: boolean; copies: number; holders: { peer: string; role: string; healthy: boolean; region: string | null }[] } | null;
+}
+export interface PlanStep {
+  kind: string; sql: string; reason?: string; destructive: boolean; skipped?: boolean;
+}
+export interface Plan {
+  plan_id: string; steps: PlanStep[]; sql: string; warnings?: string[]; extensions?: string[];
+}
+export interface Me extends Account {
+  c0mpute?: { connected: boolean; name: string | null } | null;
+}
+export const me2 = async (): Promise<Me | null> => {
+  try { return await json<Me>('/api/me'); } catch { return null; }
+};
+export const listDatabases = () => json<{ databases: LiveDb[] }>('/api/v1/databases');
+export const pullSchema = (name: string) => json<{ dbml: string; review?: { score: number; findings: unknown[] } | null }>(`/api/v1/databases/${encodeURIComponent(name)}/schema`);
+export const planDeploy = (name: string, dbml: string, allowDestructive: boolean) => json<Plan>(`/api/v1/databases/${encodeURIComponent(name)}/plan`, {
+  method: 'POST',
+  body: JSON.stringify({ dbml, allow_destructive: allowDestructive }),
+});
+export const applyDeploy = (name: string, dbml: string, planId: string, allowDestructive: boolean) => json<{ applied: boolean; steps?: number; ms?: number; remaining?: number; message?: string }>(`/api/v1/databases/${encodeURIComponent(name)}/apply`, {
+  method: 'POST',
+  body: JSON.stringify({ dbml, confirm: true, plan_id: planId, allow_destructive: allowDestructive }),
+});
+export const runSql = (name: string, query: string, write: boolean) => json<{ rows: Record<string, unknown>[]; count?: number; ms?: number; command?: string; truncated?: boolean }>(`/api/v1/databases/${encodeURIComponent(name)}/sql`, {
+  method: 'POST',
+  body: JSON.stringify({ query, write }),
+});

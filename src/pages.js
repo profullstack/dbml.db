@@ -7,7 +7,7 @@ import { VERSION } from './version.js';
 export const SITE = (process.env.SITE_URL || 'https://dbml.db.pit.world').replace(/\/$/, '') + '/';
 const HOST = new URL(SITE).host;
 
-const h = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+export const h = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 let pitFooter = { html: '', at: 0 };
 /** The pit.world network footer (pit.world, *.pit.world and Moshpit names only). Cached 1 h; never blocks a page. */
@@ -85,7 +85,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
 .askbig{display:inline-block;margin:14px 0 4px;padding:18px 28px;font-size:24px;font-weight:800;background:var(--acc);color:#0b0d0a;border-radius:14px;text-decoration:none}
 `;
 
-async function layout({ title, description, path = '/' }, body, script = '') {
+export async function layout({ title, description, path = '/' }, body, script = '') {
   const [site, pit] = await Promise.all([siteFooter(), pitWorldFooter()]);
   return `<!doctype html>
 <html lang="en">
@@ -106,7 +106,7 @@ async function layout({ title, description, path = '/' }, body, script = '') {
 <script type="module" data-webmcp src="https://cdn.jsdelivr.net/npm/@profullstack/webmcp@0.2.1/src/embed.js" data-mcp="/mcp" data-pages='{"home":"/","docs":"/docs"}'></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/playground/">Editor</a><a href="/#playground">Playground</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
+<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/playground/">Editor</a><a href="/databases">Databases</a><a href="/#playground">Playground</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
 <main>${body}</main>
 ${site}
 ${pit}
@@ -419,6 +419,35 @@ ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
 curl -s ${h(SITE)}api/ask/$ID -H "authorization: Bearer $TOKEN"                        # {status, answer}</pre>
 <p>Over MCP: send the same <code>Authorization: Bearer</code> header on the connection and call <code>ask_dba</code> (returns an id within 12 s), then <code>ask_dba_result</code> every 5-10 s until the answer is in (usually 30-90 s).</p>
 <pre>claude mcp add --transport http dbml ${h(SITE)}mcp --header "Authorization: Bearer $TOKEN"</pre>
+
+<h2 id="databases">Databases on c0mpute (Postgres + pgvector + PostGIS)</h2>
+<p>Sign in with c0mpute at <a href="/databases">/databases</a> and dbml.db manages real Postgres 17 databases (pgvector, PostGIS, pgRouting, H3) that run as copies on several computers on the <a href="https://c0mpute.com">c0mpute</a> network. You pay c0mpute for what each database uses (CPU, memory, disk, traffic, metered by the c0mpute apps meter); dbml.db adds no fee. Your c0mpute connection is a key limited to your databases, stored encrypted, and you can disconnect it any time.</p>
+<ul>
+<li><b>Deploy a schema:</b> dbml.db reads the live schema, diffs it against your DBML and shows the exact SQL (extensions such as <code>vector</code> and <code>postgis</code>, <code>CREATE TABLE</code>, <code>ALTER</code>, indexes, foreign keys). Steps that delete data are left out unless you allow them. Apply runs the whole plan in one transaction and records it in <code>_dbml_migrations</code>.</li>
+<li><b>Pull live to DBML:</b> open a live schema in the editor (diagram and the 18 review rules).</li>
+<li><b>Run SQL:</b> read-only by default (the database's read-only role); writes use the owner token only when you ask.</li>
+</ul>
+<div class="tablewrap"><table>
+<tr><th>Endpoint</th><th>Body</th><th>Answer</th></tr>
+${endpoint('GET', '/api/v1/databases', '', '<code>{databases:[{name, status, url, replicas, live:{healthy, copies, holders}}]}</code>')}
+${endpoint('POST', '/api/v1/databases', '<code>{name, memory_mb?, cpus?, replicas?}</code>', '202 <code>{database}</code> (ready in a few minutes)')}
+${endpoint('GET', '/api/v1/databases/:name', '', 'status, copies and regions, Postgres version and size, meter')}
+${endpoint('GET', '/api/v1/databases/:name/connection', '', '<code>{sql_url, token, ro_token}</code>')}
+${endpoint('GET', '/api/v1/databases/:name/schema', '', '<code>{dbml, review, schema, migrations}</code>')}
+${endpoint('POST', '/api/v1/databases/:name/plan', '<code>{dbml, allow_destructive?}</code>', '<code>{plan_id, steps[{sql, kind, destructive}], sql, warnings}</code>')}
+${endpoint('POST', '/api/v1/databases/:name/apply', '<code>{dbml, confirm: true, plan_id?, allow_destructive?}</code>', '<code>{applied, steps, ms, remaining}</code>; 409 when the live schema changed since the plan')}
+${endpoint('POST', '/api/v1/databases/:name/sql', '<code>{query, params?, write?}</code>', '<code>{rows, count, ms}</code>')}
+${endpoint('POST', '/api/v1/databases/:name/destroy', '<code>{confirm: "&lt;name&gt;"}</code>', '202: deleted with all its data')}
+</table></div>
+<p>Auth: the signed-in browser, or an API token from <a href="/databases">/databases</a> ("Make an API token") as <code>Authorization: Bearer</code>. The same token works for the MCP database tools (<code>list_databases</code>, <code>create_database</code>, <code>database_status</code>, <code>introspect_database</code>, <code>plan_migration</code>, <code>apply_migration</code>, <code>run_sql</code>, <code>destroy_database</code>) and the CLI:</p>
+<pre>export DBML_TOKEN=...
+dbml db create shop
+dbml db status shop
+dbml db plan shop schema.dbml          # the SQL, nothing changes
+dbml db apply shop schema.dbml --yes   # one transaction
+dbml db pull shop > live.dbml
+dbml db sql shop "select count(*) from places"</pre>
+<p>Limits today: HTTP SQL door only (no <code>postgres://</code> wire protocol yet), 15 s per request, 5 MiB per answer, up to 30 s of writes lost on failover, at most 3 databases per account. MariaDB is next: see the <a href="https://github.com/profullstack/dbml.db/blob/main/docs/roadmap.md">roadmap</a>.</p>
 
 <h2 id="mcp">MCP server</h2>
 <p>Streamable HTTP (stateless, JSON responses) at <code>${h(SITE)}mcp</code>. No key, except for the paid <code>ask_dba</code> tools. Tools:</p>

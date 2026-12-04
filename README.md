@@ -120,6 +120,25 @@ moshcode name c0mpute dbml.db <app_id>    # only when the app id changes
 The Moshpit name `dbml.db` (ending `.db`) serves the app; the web2 address is
 https://dbml.db.pit.world.
 
+## Databases on c0mpute (`/databases`)
+
+Sign in with c0mpute (OAuth 2.1 + PKCE, public client `c0c_AyiyxjD37Pp8ZXYkm4v4Ng`,
+scope `db`) and dbml.db manages the person's c0mpute databases: Postgres 17 with
+pgvector and PostGIS, copies on several c0mpute nodes (DIP 0047), metered on
+their c0mpute account (no dbml.db fee).
+
+- c0mpute.com holds the databases (`/api/v1/databases`, created by the c0mpute
+  cloud node); dbml.db holds only the person's `db`-scoped key, sealed with
+  `DBML_KEK` (or a key derived from `ADMIN_KEY`). Accounts bind by the c0mpute
+  user id, never an email.
+- Deploy: `src/migrate.js` introspects the live schema (one read-only
+  statement), diffs it against the DBML and plans the SQL; apply runs it in one
+  transaction through the database's SQL door and records `_dbml_migrations`.
+  Destructive steps only with `allow_destructive`.
+- Surfaces: `/databases` page, the editor's **Live DB** tab, `/api/v1/databases/*`,
+  MCP tools (`list_databases` ... `destroy_database`), CLI `dbml db ...`.
+- Roadmap (MariaDB, the full suite): [docs/roadmap.md](docs/roadmap.md).
+
 ## TODO
 
 - Human review marketplace: let an agent request a paid review of its schema by

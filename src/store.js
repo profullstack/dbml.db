@@ -92,6 +92,15 @@ export function openStore(path = process.env.DB_PATH || './data/dbml.db') {
     CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id);
   `);
   db.exec(`CREATE INDEX IF NOT EXISTS questions_free_ip ON questions(ip, created_at) WHERE free = 1`);
+  // Sign in with c0mpute: bind to the c0mpute user id (sub); the db-scoped key is sealed (src/c0mpute.js).
+  for (const col of ['c0mpute_sub TEXT', 'c0mpute_key TEXT', 'c0mpute_name TEXT']) {
+    try {
+      db.exec(`ALTER TABLE accounts ADD COLUMN ${col}`);
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e?.message))) throw e;
+    }
+  }
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS accounts_c0mpute_sub ON accounts(c0mpute_sub) WHERE c0mpute_sub IS NOT NULL`);
   // A question still "working" when the process starts died with the last
   // process. It was never charged; say so plainly.
   db.prepare(`UPDATE questions SET status = 'failed', error = ?, finished_at = ? WHERE status = 'working'`)
@@ -158,7 +167,8 @@ export function grantCredit(id, cents, ref = randomUUID()) {
 }
 
 export function getAccount(id) {
-  return store().prepare(`SELECT id, name, balance_cents, last_schema, created_at, token_issued_at, token_hash IS NOT NULL AS has_link, coinpay_sub IS NOT NULL AS has_coinpay FROM accounts WHERE id = ?`).get(id) || null;
+  return store().prepare(`SELECT id, name, balance_cents, last_schema, created_at, token_issued_at, token_hash IS NOT NULL AS has_link, coinpay_sub IS NOT NULL AS has_coinpay,
+    c0mpute_sub IS NOT NULL AS has_c0mpute, c0mpute_name FROM accounts WHERE id = ?`).get(id) || null;
 }
 
 export function accountByToken(token) {
@@ -207,6 +217,47 @@ export function linkSub(accountId, sub) {
     if (/UNIQUE/i.test(String(e?.message))) return false;
     throw e;
   }
+}
+
+export function accountByC0mputeSub(sub) {
+  if (!sub) return null;
+  const row = store().prepare(`SELECT id FROM accounts WHERE c0mpute_sub = ?`).get(String(sub));
+  return row ? getAccount(row.id) : null;
+}
+
+/** First c0mpute sign-in: a new account bound to the c0mpute user id, no personal link. */
+export function createC0mputeAccount(sub, name, creditCents = 0) {
+  const id = randomUUID();
+  tx((d) => {
+    d.prepare(`INSERT INTO accounts (id, name, token_hash, balance_cents, created_at, c0mpute_sub, c0mpute_name) VALUES (?,?,NULL,0,?,?,?)`)
+      .run(id, String(name || 'dbml.db user').slice(0, 80), Date.now(), String(sub), String(name || '').slice(0, 80));
+    if (creditCents > 0) applyLedger(d, id, creditCents, 'grant', `create:${id}`);
+  });
+  return getAccount(id);
+}
+
+/** Link c0mpute to the account the browser is signed in to. False if either side is taken. */
+export function linkC0mpute(accountId, sub) {
+  try {
+    return store().prepare(`UPDATE accounts SET c0mpute_sub = ? WHERE id = ? AND c0mpute_sub IS NULL`).run(String(sub), accountId).changes > 0;
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e?.message))) return false;
+    throw e;
+  }
+}
+
+/** The sealed c0mpute key and its display name (set on every sign-in, so a re-sign-in heals a revoked key). */
+export function setC0mputeKey(accountId, sealedKey, name) {
+  store().prepare(`UPDATE accounts SET c0mpute_key = ?, c0mpute_name = ? WHERE id = ?`).run(sealedKey, String(name || '').slice(0, 80), accountId);
+}
+
+export function c0mputeKeySealed(accountId) {
+  return store().prepare(`SELECT c0mpute_key FROM accounts WHERE id = ?`).get(accountId)?.c0mpute_key || null;
+}
+
+/** Disconnect: forget the key and the binding. */
+export function unlinkC0mpute(accountId) {
+  store().prepare(`UPDATE accounts SET c0mpute_key = NULL, c0mpute_sub = NULL, c0mpute_name = NULL WHERE id = ?`).run(accountId);
 }
 
 export function listAccounts() {

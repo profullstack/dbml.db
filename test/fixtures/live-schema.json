@@ -1,0 +1,321 @@
+{
+ "version": 1,
+ "server_version": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "schemas": [
+  "app",
+  "public"
+ ],
+ "extensions": [
+  {
+   "name": "plpgsql",
+   "version": "1.0"
+  },
+  {
+   "name": "postgis",
+   "version": "3.7.0"
+  },
+  {
+   "name": "vector",
+   "version": "0.8.7"
+  }
+ ],
+ "enums": [
+  {
+   "schema": "public",
+   "name": "status",
+   "values": [
+    "active",
+    "archived",
+    "deleted"
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "schema": "app",
+   "name": "events",
+   "comment": null,
+   "columns": [
+    {
+     "name": "id",
+     "type": "integer",
+     "not_null": true,
+     "default": null,
+     "identity": "d",
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "place_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": "x"
+    },
+    {
+     "name": "at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    }
+   ],
+   "primary_key": {
+    "name": "events_pkey",
+    "columns": [
+     "id"
+    ]
+   },
+   "uniques": [],
+   "indexes": [],
+   "foreign_keys": [
+    {
+     "name": "events_place_id_fkey",
+     "columns": [
+      "place_id"
+     ],
+     "ref_schema": "public",
+     "ref_table": "places",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "c",
+     "on_update": "a"
+    }
+   ],
+   "checks": []
+  },
+  {
+   "schema": "public",
+   "name": "places",
+   "comment": "places on a map",
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "identity": "d",
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "owner_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": "display name"
+    },
+    {
+     "name": "status",
+     "type": "status",
+     "not_null": true,
+     "default": "'active'::status",
+     "identity": null,
+     "generated": null,
+     "enum": {
+      "schema": "public",
+      "name": "status"
+     },
+     "comment": null
+    },
+    {
+     "name": "embedding",
+     "type": "vector(1536)",
+     "not_null": false,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "geom",
+     "type": "geometry(Point,4326)",
+     "not_null": false,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "price",
+     "type": "numeric(12,2)",
+     "not_null": false,
+     "default": "1",
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    }
+   ],
+   "primary_key": {
+    "name": "places_pkey",
+    "columns": [
+     "id"
+    ]
+   },
+   "uniques": [],
+   "indexes": [
+    {
+     "name": "places_embedding_idx",
+     "unique": false,
+     "method": "hnsw",
+     "where": null,
+     "definition": "CREATE INDEX places_embedding_idx ON public.places USING hnsw (embedding vector_cosine_ops)",
+     "keys": [
+      {
+       "column": "embedding",
+       "expr": "embedding",
+       "opclass": "vector_cosine_ops",
+       "opclass_default": false
+      }
+     ]
+    },
+    {
+     "name": "places_expr_idx",
+     "unique": false,
+     "method": "btree",
+     "where": null,
+     "definition": "CREATE INDEX places_expr_idx ON public.places USING btree (lower(name))",
+     "keys": [
+      {
+       "column": null,
+       "expr": "lower(name)",
+       "opclass": "text_ops",
+       "opclass_default": true
+      }
+     ]
+    },
+    {
+     "name": "places_geom_idx",
+     "unique": false,
+     "method": "gist",
+     "where": null,
+     "definition": "CREATE INDEX places_geom_idx ON public.places USING gist (geom)",
+     "keys": [
+      {
+       "column": "geom",
+       "expr": "geom",
+       "opclass": "gist_geometry_ops_2d",
+       "opclass_default": true
+      }
+     ]
+    },
+    {
+     "name": "places_owner_id_name_key",
+     "unique": true,
+     "method": "btree",
+     "where": null,
+     "definition": "CREATE UNIQUE INDEX places_owner_id_name_key ON public.places USING btree (owner_id, name)",
+     "keys": [
+      {
+       "column": "owner_id",
+       "expr": "owner_id",
+       "opclass": "int8_ops",
+       "opclass_default": true
+      },
+      {
+       "column": "name",
+       "expr": "name",
+       "opclass": "text_ops",
+       "opclass_default": true
+      }
+     ]
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "places_owner_id_fkey",
+     "columns": [
+      "owner_id"
+     ],
+     "ref_schema": "public",
+     "ref_table": "users",
+     "ref_columns": [
+      "id"
+     ],
+     "on_delete": "a",
+     "on_update": "a"
+    }
+   ],
+   "checks": []
+  },
+  {
+   "schema": "public",
+   "name": "users",
+   "comment": null,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "identity": "d",
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "email",
+     "type": "character varying(200)",
+     "not_null": true,
+     "default": null,
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "identity": null,
+     "generated": null,
+     "enum": null,
+     "comment": null
+    }
+   ],
+   "primary_key": {
+    "name": "users_pkey",
+    "columns": [
+     "id"
+    ]
+   },
+   "uniques": [
+    {
+     "name": "users_email_key",
+     "columns": [
+      "email"
+     ]
+    }
+   ],
+   "indexes": [],
+   "foreign_keys": [],
+   "checks": []
+  }
+ ]
+}

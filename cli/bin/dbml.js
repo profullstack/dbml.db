@@ -28,12 +28,26 @@ usage:
   dbml syntax                            DBML cheat sheet
   dbml mcp                               MCP over stdio (proxies ${API}/mcp)
 
+c0mpute databases (Postgres 17 + pgvector + PostGIS; needs DBML_TOKEN, see below):
+  dbml db ls                             your databases, status and copies
+  dbml db create <name> [--memory-mb 512 --cpus 0.5 --replicas 3]
+  dbml db status <name>                  copies, health, Postgres version and size
+  dbml db connect <name>                 SQL endpoint, owner token, read-only token
+  dbml db pull <name> > live.dbml        live schema as DBML (review score on stderr)
+  dbml db plan <name> <file|->           SQL plan to make the live db match the DBML
+  dbml db apply <name> <file|-> --yes    apply that plan in one transaction
+  dbml db sql <name> "<query>" [--write] read-only unless --write
+  dbml db rm <name> --yes                delete the database and all its data
+  flags: --allow-destructive (plan/apply steps that delete data)
+
 flags:
   --json        print the raw JSON answer
   --dialect     SQL dialect (default postgres)
 
 env:
   DBML_API      server (default https://dbml.db.pit.world)
+  DBML_TOKEN    your API token: sign in at ${API}/databases (Sign in with c0mpute),
+                then "Make an API token" (also the MCP Bearer token)
 
 exit codes: 0 ok, 1 invalid schema or review errors, 2 usage or network error`;
 
@@ -45,7 +59,7 @@ function args(argv) {
     else if (a.startsWith('--')) {
       const [k, v] = a.slice(2).split('=');
       if (v !== undefined) out.flags[k] = v;
-      else if (argv[i + 1] && !argv[i + 1].startsWith('--') && !['json', 'help', 'version'].includes(k)) out.flags[k] = argv[++i];
+      else if (argv[i + 1] && !argv[i + 1].startsWith('--') && !['json', 'help', 'version', 'yes', 'write', 'allow-destructive'].includes(k)) out.flags[k] = argv[++i];
       else out.flags[k] = true;
     } else out._.push(a);
   }
@@ -70,10 +84,11 @@ function usage(msg) {
 
 async function call(method, path, body) {
   let res;
+  const auth = process.env.DBML_TOKEN ? { authorization: `Bearer ${process.env.DBML_TOKEN}` } : {};
   try {
     res = await fetch(API + path, {
       method,
-      headers: { 'content-type': 'application/json', 'user-agent': UA, accept: 'application/json' },
+      headers: { 'content-type': 'application/json', 'user-agent': UA, accept: 'application/json', ...auth },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
@@ -132,6 +147,105 @@ async function mcpBridge() {
         process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: `dbml.db unreachable: ${e.message}` } }) + '\n');
       }
     }
+  }
+}
+
+function table(rows) {
+  if (!rows?.length) return '(no rows)';
+  const cols = Object.keys(rows[0]);
+  const cell = (v) => (v === null ? 'NULL' : typeof v === 'object' ? JSON.stringify(v) : String(v)).replace(/\s+/g, ' ').slice(0, 60);
+  const w = cols.map((c) => Math.max(c.length, ...rows.map((r) => cell(r[c]).length)));
+  const line = (vals) => vals.map((v, i) => v.padEnd(w[i])).join('  ').trimEnd();
+  return [line(cols), line(w.map((n) => '-'.repeat(n))), ...rows.map((r) => line(cols.map((c) => cell(r[c]))))].join('\n');
+}
+
+async function db(rest, flags, json) {
+  const [sub, name, arg] = rest;
+  if (!process.env.DBML_TOKEN) throw usage(`set DBML_TOKEN (sign in at ${API}/databases with c0mpute, then "Make an API token")`);
+  const need = () => {
+    if (!name) throw usage(`dbml db ${sub} <name>`);
+    return encodeURIComponent(name);
+  };
+  const out = (v, text) => (json ? console.log(JSON.stringify(v, null, 2)) : console.log(text(v)));
+  const allow = flags['allow-destructive'] === true;
+  switch (sub) {
+    case 'ls': {
+      const { databases } = await call('GET', '/api/v1/databases');
+      out(databases, (l) => l.length ? l.map((d) => `${d.name.padEnd(24)} ${d.status.padEnd(10)} ${d.live ? `${d.live.copies}/${d.replicas} copies ${d.live.healthy ? 'healthy' : 'down'}` : '-'}  ${d.url || ''}`).join('\n') : 'no databases yet: dbml db create <name>');
+      return 0;
+    }
+    case 'create': {
+      const body = { name, memory_mb: flags['memory-mb'] ? Number(flags['memory-mb']) : undefined, cpus: flags.cpus ? Number(flags.cpus) : undefined, replicas: flags.replicas ? Number(flags.replicas) : undefined };
+      need();
+      const { database } = await call('POST', '/api/v1/databases', body);
+      out(database, (d) => `${d.name}: ${d.status} (${d.progress || ''}). Watch it: dbml db status ${d.name}`);
+      return 0;
+    }
+    case 'status': {
+      const { database: d } = await call('GET', `/api/v1/databases/${need()}`);
+      out(d, () => [
+        `${d.name}  ${d.status}${d.progress ? ` (${d.progress})` : ''}`,
+        d.error ? `error: ${d.error}` : null,
+        d.url ? `url:   ${d.url}` : null,
+        d.live ? `copies ${d.live.copies}/${d.replicas}, ${d.live.healthy ? 'healthy' : 'not healthy'}: ${(d.live.holders || []).map((h) => `${h.peer.slice(-8)} ${h.role}${h.healthy ? '' : ' (down)'}${h.region ? ` ${h.region}` : ''}`).join(', ')}` : null,
+        d.info ? `postgres ${d.info.server_version}, pgvector ${d.info.pgvector || '-'}, postgis ${d.info.postgis || '-'}, ${Math.round((d.info.size_bytes || 0) / 1048576)} MiB` : null,
+        `cost: ${d.meter?.rates || ''} (${d.meter?.note || ''})`,
+      ].filter(Boolean).join('\n'));
+      return 0;
+    }
+    case 'connect': {
+      const { connection: c } = await call('GET', `/api/v1/databases/${need()}/connection`);
+      out(c, () => `sql:      ${c.sql_url}\ntoken:    ${c.token}\nro_token: ${c.ro_token || '(none)'}\n\n${c.curl}`);
+      return 0;
+    }
+    case 'pull': {
+      const r = await call('GET', `/api/v1/databases/${need()}/schema`);
+      if (json) return console.log(JSON.stringify(r, null, 2)), 0;
+      process.stdout.write(r.dbml.endsWith('\n') ? r.dbml : `${r.dbml}\n`);
+      if (r.review) console.error(`review: score ${r.review.score}/100, ${r.review.findings?.length ?? 0} findings`);
+      return 0;
+    }
+    case 'plan':
+    case 'apply': {
+      need();
+      const dbml = await readSource(arg);
+      const path = `/api/v1/databases/${encodeURIComponent(name)}`;
+      const p = await call('POST', `${path}/plan`, { dbml, allow_destructive: allow });
+      if (p.errors) {
+        printErrors(p.errors, arg);
+        return 1;
+      }
+      const run = (p.steps || []).filter((s) => allow || !s.destructive);
+      const skipped = (p.steps || []).filter((s) => s.destructive && !allow);
+      if (sub === 'plan' || !run.length) {
+        if (json) return console.log(JSON.stringify(p, null, 2)), 0;
+        console.log(run.length ? p.sql : '-- nothing to change: the live database matches');
+        for (const s of skipped) console.error(`skipped (deletes data; --allow-destructive): ${s.sql}`);
+        for (const w of p.warnings || []) console.error(`warning: ${w}`);
+        return 0;
+      }
+      if (flags.yes !== true) throw usage(`apply changes ${name}: review "dbml db plan ${name} ${arg}" and add --yes`);
+      const r = await call('POST', `${path}/apply`, { dbml, confirm: true, plan_id: p.plan_id, allow_destructive: allow });
+      out(r, (x) => (x.applied ? `applied ${x.steps} changes in ${x.ms} ms${x.remaining ? `; ${x.remaining} still differ` : '; live matches the DBML'}` : x.message || x.error));
+      return r.applied || r.message ? 0 : 1;
+    }
+    case 'sql': {
+      need();
+      if (!arg) throw usage('dbml db sql <name> "<query>"');
+      const r = await call('POST', `/api/v1/databases/${encodeURIComponent(name)}/sql`, { query: arg, write: flags.write === true });
+      out(r, (x) => `${table(x.rows)}\n(${x.command || ''} ${x.count ?? x.rows?.length ?? 0} rows, ${x.ms ?? '?'} ms, ${x.mode})`);
+      return 0;
+    }
+    case 'rm':
+    case 'destroy': {
+      need();
+      if (flags.yes !== true) throw usage(`this deletes ${name} and all its data; add --yes`);
+      const { database } = await call('POST', `/api/v1/databases/${encodeURIComponent(name)}/destroy`, { confirm: name });
+      out(database, (d) => `${d.name}: ${d.status}`);
+      return 0;
+    }
+    default:
+      throw usage('dbml db ls|create|status|connect|pull|plan|apply|sql|rm');
   }
 }
 
@@ -232,6 +346,8 @@ async function main() {
     case 'mcp':
       await mcpBridge();
       return 0;
+    case 'db':
+      return db(_.slice(1), flags, json);
     default:
       throw usage(`unknown command "${cmd}". Run dbml --help`);
   }

@@ -39,14 +39,14 @@ import {
 const COOKIE = 'dbml_ask';
 const TOPUP_AMOUNTS = [5, 10, 20];
 
-function tokenFrom(c) {
+export function tokenFrom(c) {
   const auth = c.req.header('authorization') || '';
   const m = /^Bearer\s+(\S+)$/i.exec(auth);
   return m ? m[1] : getCookie(c, COOKIE) || null;
 }
-const me = (c) => accountByToken(tokenFrom(c));
+export const me = (c) => accountByToken(tokenFrom(c));
 
-function remember(c, token) {
+export function remember(c, token) {
   setCookie(c, COOKIE, token, { path: '/', httpOnly: true, secure: SITE.startsWith('https:'), sameSite: 'Lax', maxAge: 400 * 86400 });
 }
 
@@ -57,8 +57,8 @@ const oauthReady = () => !!(process.env.COINPAY_OAUTH_CLIENT_ID && process.env.C
 const oauthIssuer = () => (process.env.COINPAY_OAUTH_ISSUER || 'https://coinpayportal.com').replace(/\/$/, '');
 const redirectUri = () => `${SITE}auth/coinpay/callback`;
 /** Only same-site paths, so `next` can never send someone off-site. */
-const safeNext = (n) => (typeof n === 'string' && /^\/(?!\/)[^\s\\]*$/.test(n) ? n : '/playground/');
-const withParam = (path, k, v) => `${path}${path.includes('?') ? '&' : '?'}${k}=${encodeURIComponent(v)}`;
+export const safeNext = (n) => (typeof n === 'string' && /^\/(?!\/)[^\s\\]*$/.test(n) ? n : '/playground/');
+export const withParam = (path, k, v) => `${path}${path.includes('?') ? '&' : '?'}${k}=${encodeURIComponent(v)}`;
 
 const coinpayReady = () => !!(process.env.COINPAY_API_KEY && process.env.COINPAY_WEBHOOK_SECRET);
 const coinpay = () => new CoinPay({
@@ -170,7 +170,7 @@ export function mountAuth(app, { fetch: fetchImpl } = {}) {
   });
 
   const signout = (c) => {
-    deleteSession(getCookie(c, COOKIE));
+    deleteSession(tokenFrom(c));
     deleteCookie(c, COOKIE, { path: '/' });
     c.header('cache-control', 'no-store');
     return c.req.method === 'GET' ? c.redirect(safeNext(c.req.query('next')), 302) : c.json({ ok: true });
@@ -212,6 +212,7 @@ export function mountAsk(app) {
       id: account.id,
       name: account.name,
       coinpay: !!account.has_coinpay,
+      c0mpute: account.has_c0mpute ? { connected: true, name: account.c0mpute_name || null } : null,
       balance_cents: account.balance_cents,
       price_cents: PRICE_CENTS(),
       last_schema: account.last_schema,

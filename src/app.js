@@ -17,6 +17,8 @@ import { VERSION } from './version.js';
 import { createPaywall } from './pay.js';
 import { mountAsk, mountAuth } from './askroutes.js';
 import { openStore } from './store.js';
+import { mountDatabases } from './dbroutes.js';
+import { databasesPage } from './dbpage.js';
 
 export const app = new Hono();
 
@@ -59,7 +61,7 @@ app.use('*', async (c, next) => {
   if (c.req.path.startsWith('/api/') || c.req.path === '/mcp') {
     c.header('access-control-allow-origin', '*');
     c.header('access-control-allow-headers', 'content-type, authorization, mcp-session-id, mcp-protocol-version');
-    c.header('access-control-allow-methods', 'GET, POST, OPTIONS');
+    c.header('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS');
     c.header('access-control-expose-headers', 'mcp-session-id');
   }
 });
@@ -70,6 +72,12 @@ app.options('/mcp', (c) => c.body(null, 204));
 openStore();
 mountAuth(app);
 mountAsk(app);
+// Sign in with c0mpute + the person's c0mpute databases (Postgres + pgvector + PostGIS).
+mountDatabases(app);
+app.get('/databases', async (c) => {
+  c.header('cache-control', 'no-store');
+  return c.html(await databasesPage());
+});
 
 /** Read the input from JSON ({dbml}/{sql}/{input}) or a raw text body. */
 async function readInput(c, field) {
@@ -189,7 +197,7 @@ app.get('/docs', async (c) => c.html(await docsPage()));
 app.get('/llms.txt', (c) => c.text(llmsTxt(), 200, { 'content-type': 'text/plain; charset=utf-8' }));
 app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE}sitemap.xml\n`));
 app.get('/sitemap.xml', (c) => c.body(
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}</loc></url><url><loc>${SITE}docs</loc></url><url><loc>${SITE}llms.txt</loc></url></urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}</loc></url><url><loc>${SITE}docs</loc></url><url><loc>${SITE}databases</loc></url><url><loc>${SITE}llms.txt</loc></url></urlset>\n`,
   200, { 'content-type': 'application/xml' },
 ));
 app.get('/.well-known/openwebring.json', (c) => c.json(descriptor({ site: SITE, name: 'dbml.db', madeBy: 'both' })));
@@ -233,6 +241,15 @@ A plain-words answer to a database question, grounded in the engine's exact find
 Token: get a personal link at ${SITE}ask (token = the part after /ask/), top up there. Send "Authorization: Bearer <token>".
 - POST /api/ask {question, schema?} -> 202 {id}; GET /api/ask/<id> -> {status: working|answered|failed, answer, error}
 - MCP: ask_dba {question, schema?, wait_seconds? (max 12)} -> {id, status}; poll ask_dba_result {id} every 5-10 s (answers take 30-90 s). Same Bearer header on /mcp.
+
+## Databases on c0mpute (Postgres 17 + pgvector + PostGIS)
+Sign in with c0mpute at ${SITE}databases; "Make an API token" there gives the Bearer token for the API, MCP and CLI (DBML_TOKEN). Metered on the person's c0mpute account; no dbml.db fee.
+- GET/POST /api/v1/databases {name, memory_mb?, cpus?, replicas?}; GET /api/v1/databases/<name>; POST /api/v1/databases/<name>/destroy {confirm: name}
+- GET /api/v1/databases/<name>/connection -> {sql_url, token, ro_token}; GET .../schema -> {dbml, review, schema, migrations}
+- POST .../plan {dbml, allow_destructive?} -> {plan_id, steps, sql, warnings}; POST .../apply {dbml, confirm: true, plan_id} -> {applied, steps, remaining}
+- POST .../sql {query, params?, write?} (read-only unless write: true)
+- MCP: list_databases, create_database, database_status, introspect_database, plan_migration, apply_migration (show the plan and get the user's OK first), run_sql, destroy_database
+- CLI: dbml db ls|create|status|connect|pull|plan|apply|sql|rm
 
 ## Review rules
 ${RULES.map((r) => `- ${r.id} (${r.severity}): ${r.description}`).join('\n')}
