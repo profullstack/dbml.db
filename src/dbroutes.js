@@ -157,20 +157,31 @@ export function crossSite(c) {
   if (!o) return c.req.header('sec-fetch-site') === 'cross-site';
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return false;
   try {
-    // Our own page is same-origin with the host this request was served on.
-    // That is SITE, but also the Host / X-Forwarded-Host the proxy hands us:
-    // the pit.world relay turns Origin https://dbml.db.pit.world back into the
-    // Moshpit name (https://dbml.db) and sets Host to it, so comparing with
-    // SITE alone refused every write from the real page (2026-12-04). Another
-    // site's page cannot make the browser send our host as its Origin.
     const host = new URL(o).host.toLowerCase();
-    const ours = [new URL(SITE).host, c.req.header('host'), ...(c.req.header('x-forwarded-host') || '').split(',')]
+    const ours = [...ownHosts(), c.req.header('host'), ...(c.req.header('x-forwarded-host') || '').split(',')]
       .map((h) => String(h || '').trim().toLowerCase())
       .filter(Boolean);
     return !ours.includes(host);
   } catch {
     return true;
   }
+}
+
+/**
+ * The hosts our own pages are served on, as an Origin header can name them.
+ * SITE, plus the Moshpit name behind a <name>.pit.world address: the pit.world
+ * relay turns the browser's Origin (https://dbml.db.pit.world) back into
+ * https://dbml.db, and the c0mpute gateway then drops Host and writes its own
+ * X-Forwarded-Host, so nothing else in the request names the site. Comparing
+ * with SITE alone refused every write from the real page (2026-12-04).
+ * SITE_ORIGIN_ALIASES (comma separated hosts) adds more.
+ */
+export function ownHosts(site = SITE, aliases = process.env.SITE_ORIGIN_ALIASES || '') {
+  const host = new URL(site).host.toLowerCase();
+  const out = [host];
+  if (host.endsWith('.pit.world')) out.push(host.slice(0, -'.pit.world'.length));
+  for (const a of aliases.split(',')) if (a.trim()) out.push(a.trim().toLowerCase());
+  return out;
 }
 
 const NAME = /^[a-z](?:[a-z0-9-]{0,38}[a-z0-9])?$/;

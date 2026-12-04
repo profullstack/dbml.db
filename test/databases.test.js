@@ -204,10 +204,18 @@ test('cross-site cookie writes are refused; Bearer API tokens work', async () =>
 });
 
 test('writes from our own page pass behind the pit.world relay (Origin arrives as the Moshpit name)', async () => {
+  const { ownHosts } = await import('../src/dbroutes.js');
+  assert.deepEqual(ownHosts('https://dbml.db.pit.world/', ''), ['dbml.db.pit.world', 'dbml.db']);
+  assert.deepEqual(ownHosts('https://example.com/', 'a.example, B.example'), ['example.com', 'a.example', 'b.example']);
   const { session } = await signIn('relay');
-  // What the relay sends for a click on https://dbml.db.pit.world/databases.
-  const relay = { origin: 'https://dbml.db', host: 'dbml.db', 'x-forwarded-host': 'dbml.db.pit.world', 'x-forwarded-proto': 'https' };
-  let r = await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'viarelay' }), headers: relay });
+  // What reaches the app for a click on https://dbml.db.pit.world/databases:
+  // the relay turns Origin into the Moshpit name, the gateway drops Host and
+  // writes its own X-Forwarded-Host.
+  const relay = { origin: 'https://dbml.db', host: '127.0.0.1:8080', 'x-forwarded-host': 'gateway.internal:7777', 'x-forwarded-proto': 'http' };
+  let r = await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'refused' }), headers: relay });
+  assert.equal(r.status, 403, 'an unknown name is refused');
+  process.env.SITE_ORIGIN_ALIASES = 'dbml.db'; // tests run on SITE_URL=http://localhost; production derives it from SITE
+  r = await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'viarelay' }), headers: relay });
   assert.equal(r.status, 202, 'the page on the relay can create a database');
   // A proxy that leaves Origin alone: it matches the forwarded host.
   r = await req('/api/v1/tokens', session, { method: 'POST', body: '{}', headers: { origin: 'https://dbml.db.pit.world', host: 'app.internal:8080', 'x-forwarded-host': 'dbml.db.pit.world' } });
