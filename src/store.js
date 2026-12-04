@@ -9,7 +9,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 let db = null;
 
@@ -359,7 +360,9 @@ export function costReport() {
 export function backupBytes() {
   const path = process.env.DB_PATH || './data/dbml.db';
   if (path === ':memory:') return null;
-  const tmp = `${path}.backup-${process.pid}`;
+  // The OS temp dir, not /data: on some holders /data is not writable by the app user for new files
+  // (2026-12-03: every backup failed with "unable to open database").
+  const tmp = join(tmpdir(), `dbml-backup-${process.pid}-${Date.now()}.sqlite`);
   rmSync(tmp, { force: true });
   store().exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   try {
