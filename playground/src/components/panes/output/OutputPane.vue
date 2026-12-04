@@ -77,6 +77,9 @@
         v-if="activeTab === OutputTabId.Ask"
         class="h-full"
       />
+      <LiveDbTab
+        v-if="activeTab === OutputTabId.LiveDb"
+      />
       <McpTab
         v-if="activeTab === OutputTabId.Mcp"
         class="h-full"
@@ -96,11 +99,13 @@ import {
   PhDatabase,
   PhGraph,
   PhChatCircleDots,
+  PhCloudArrowUp,
   PhPlugs,
 } from '@phosphor-icons/vue';
 import DiagramTab from './tabs/DiagramTab.vue';
 import AskTab from './tabs/AskTab.vue';
 import McpTab from './tabs/McpTab.vue';
+import LiveDbTab from './tabs/LiveDbTab.vue';
 import TokensTab from './tabs/TokensTab.vue';
 import AstTreeView from './ast/AstTreeView.vue';
 import SymbolsTab from './tabs/SymbolsTab.vue';
@@ -148,6 +153,11 @@ const TABS: Tab[] = [
     icon: PhChatCircleDots,
   },
   {
+    id: OutputTabId.LiveDb,
+    label: 'Live DB',
+    icon: PhCloudArrowUp,
+  },
+  {
     id: OutputTabId.Mcp,
     label: 'MCP',
     icon: PhPlugs,
@@ -178,6 +188,8 @@ const activeTab = computed({
   get: () => user.prefs.activeOutputTab,
   set: (v: OutputTabId) => { user.set('activeOutputTab', v); },
 });
+// dbml.db: /playground/#db=<name> (from My databases) opens the Live DB tab.
+if (/(?:^|[#&])db=/.test(window.location.hash)) activeTab.value = OutputTabId.LiveDb;
 const DECOR_STORAGE_KEY = 'playground:showDecorations';
 
 function loadDecorPrefs (): Record<string, boolean> {
