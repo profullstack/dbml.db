@@ -75,8 +75,7 @@ async function whoami() {
   $('#tok').onclick = async () => {
     try {
       const t = await api('/api/v1/tokens', { method: 'POST', body: '{}' });
-      $('#tokout').innerHTML = '<p>Your API token (shown once; keep it secret):</p><pre>export DBML_TOKEN=' + esc(t.token) + '
-npx @profullstack/dbml db ls</pre><p class="muted">MCP: ' + esc(location.origin) + '/mcp with the header Authorization: Bearer &lt;token&gt;.</p>';
+      $('#tokout').innerHTML = '<p>Your API token (shown once; keep it secret):</p><pre>export DBML_TOKEN=' + esc(t.token) + '\nnpx @profullstack/dbml db ls</pre><p class="muted">MCP: ' + esc(location.origin) + '/mcp with the header Authorization: Bearer &lt;token&gt;.</p>';
     } catch (e) { say(e.message, true); }
   };
   $('#disc').onclick = async () => { if (confirm('Disconnect c0mpute from dbml.db? Your databases stay on c0mpute.')) { await api('/api/c0mpute/disconnect', { method: 'POST', body: '{}' }); location.reload(); } };
