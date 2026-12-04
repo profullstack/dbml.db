@@ -151,12 +151,23 @@ function fail(c, e) {
 }
 
 /** Cookie-authenticated writes come from our own pages only (Bearer callers are fine). */
-function crossSite(c) {
+export function crossSite(c) {
   if (/^Bearer\s/i.test(c.req.header('authorization') || '')) return false;
   const o = c.req.header('origin');
   if (!o) return c.req.header('sec-fetch-site') === 'cross-site';
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return false;
   try {
-    return new URL(o).origin !== new URL(SITE).origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+    // Our own page is same-origin with the host this request was served on.
+    // That is SITE, but also the Host / X-Forwarded-Host the proxy hands us:
+    // the pit.world relay turns Origin https://dbml.db.pit.world back into the
+    // Moshpit name (https://dbml.db) and sets Host to it, so comparing with
+    // SITE alone refused every write from the real page (2026-12-04). Another
+    // site's page cannot make the browser send our host as its Origin.
+    const host = new URL(o).host.toLowerCase();
+    const ours = [new URL(SITE).host, c.req.header('host'), ...(c.req.header('x-forwarded-host') || '').split(',')]
+      .map((h) => String(h || '').trim().toLowerCase())
+      .filter(Boolean);
+    return !ours.includes(host);
   } catch {
     return true;
   }

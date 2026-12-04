@@ -203,6 +203,22 @@ test('cross-site cookie writes are refused; Bearer API tokens work', async () =>
   assert.equal(r.status, 403, 'a token cannot mint tokens');
 });
 
+test('writes from our own page pass behind the pit.world relay (Origin arrives as the Moshpit name)', async () => {
+  const { session } = await signIn('relay');
+  // What the relay sends for a click on https://dbml.db.pit.world/databases.
+  const relay = { origin: 'https://dbml.db', host: 'dbml.db', 'x-forwarded-host': 'dbml.db.pit.world', 'x-forwarded-proto': 'https' };
+  let r = await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'viarelay' }), headers: relay });
+  assert.equal(r.status, 202, 'the page on the relay can create a database');
+  // A proxy that leaves Origin alone: it matches the forwarded host.
+  r = await req('/api/v1/tokens', session, { method: 'POST', body: '{}', headers: { origin: 'https://dbml.db.pit.world', host: 'app.internal:8080', 'x-forwarded-host': 'dbml.db.pit.world' } });
+  assert.equal(r.status, 201);
+  // Another site is still refused, with or without the relay's headers.
+  r = await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'evil' }), headers: { ...relay, origin: 'https://evil.example' } });
+  assert.equal(r.status, 403);
+  r = await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'evil' }), headers: { ...relay, origin: 'https://dbml.db.evil.example' } });
+  assert.equal(r.status, 403);
+});
+
 test('destroy needs the name typed back', async () => {
   const { session } = await signIn('fred');
   await req('/api/v1/databases', session, { method: 'POST', body: JSON.stringify({ name: 'tmp' }), headers: { origin: 'http://localhost' } });
