@@ -235,3 +235,18 @@ test('destroy needs the name typed back', async () => {
   r = await req('/api/v1/databases/tmp/destroy', session, { method: 'POST', body: JSON.stringify({ confirm: 'tmp' }), headers: { origin: 'http://localhost' } });
   assert.equal(r.status, 202);
 });
+
+test('the browser\'s own same-origin verdict passes on any address; cross-site never does', async () => {
+  const { session } = await signIn('frank');
+  const post = (headers) => req('/api/v1/tokens', session, { method: 'POST', body: '{}', headers });
+  // Reached through a front the relay does not turn Origin back for.
+  assert.equal((await post({ origin: 'https://dbml.db.other-front.example', 'sec-fetch-site': 'same-origin' })).status, 201);
+  // A browser that withholds the origin on its own page.
+  assert.equal((await post({ origin: 'null', 'sec-fetch-site': 'same-origin' })).status, 201);
+  // Another site, even one naming our host in Origin.
+  assert.equal((await post({ origin: 'http://localhost', 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await post({ origin: 'null', 'sec-fetch-site': 'cross-site' })).status, 403);
+  // A sibling host is not our page: Origin still decides.
+  assert.equal((await post({ origin: 'https://evil.example', 'sec-fetch-site': 'same-site' })).status, 403);
+  assert.equal((await post({ origin: 'null' })).status, 403);
+});

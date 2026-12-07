@@ -150,11 +150,22 @@ function fail(c, e) {
   return c.json({ error: String(e?.message || e).slice(0, 300) }, 500);
 }
 
-/** Cookie-authenticated writes come from our own pages only (Bearer callers are fine). */
+/**
+ * Cookie-authenticated writes come from our own pages only (Bearer callers are fine).
+ * Sec-Fetch-Site is the browser's own verdict: page script cannot set it and no
+ * proxy hop rewrites it, so "same-origin" holds on every address the site is
+ * served at. Origin does not: the pit.world relay only turns it back for
+ * <name>.pit.world, so a page reached through another front, or a browser that
+ * sends "Origin: null", was refused on its own page (2026-12-07). Origin is
+ * still compared for clients that send no Sec-Fetch-Site.
+ */
 export function crossSite(c) {
   if (/^Bearer\s/i.test(c.req.header('authorization') || '')) return false;
+  const site = (c.req.header('sec-fetch-site') || '').trim().toLowerCase();
+  if (site === 'same-origin') return false;
+  if (site === 'cross-site') return true;
   const o = c.req.header('origin');
-  if (!o) return c.req.header('sec-fetch-site') === 'cross-site';
+  if (!o) return false;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return false;
   try {
     const host = new URL(o).host.toLowerCase();
