@@ -160,6 +160,9 @@ export async function send (text: string) {
   dba.busy = true;
   dba.elapsed = 0;
   dba.question = q;
+  // #db=<name> opens the database's schema as the page loads: wait for that, or a
+  // question asked at once would change whatever file happened to be open first.
+  await initDbadmin().catch(() => {});
   dba.file = project.currentFile;
   dba.before = project.currentContent;
   const file = dba.file;
