@@ -8,5 +8,5 @@ Forked from upstream commit b2ae4c1819686974d2efcdd2c40adfce6ac519a2.
 
 Changes by Profullstack: Diagram, Ask AI and MCP output tabs
 (src/components/panes/output/tabs/{DiagramTab,AskTab,McpTab}.vue,
-src/services/dbmldb.ts), dbml.db branding in App.vue and index.html,
+src/services/dbmldb.ts, src/services/dbadmin.ts), dbml.db branding in App.vue and index.html,
 the default output tab, and removal of the upstream logo files.

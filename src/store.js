@@ -77,6 +77,12 @@ export function openStore(path = process.env.DB_PATH || './data/dbml.db') {
       if (!/duplicate column/i.test(String(e?.message))) throw e;
     }
   }
+  // A schema change the dbadmin made (checked DBML + what changed), as JSON.
+  try {
+    db.exec(`ALTER TABLE questions ADD COLUMN change_json TEXT`);
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e?.message))) throw e;
+  }
   // Sign in with CoinPay: accounts bind to the CoinPay `sub` only, never the email (CoinPay never verifies it).
   try {
     db.exec(`ALTER TABLE accounts ADD COLUMN coinpay_sub TEXT`);
@@ -267,7 +273,7 @@ export function listAccounts() {
 }
 
 export function history(accountId, limit = 200) {
-  return store().prepare(`SELECT id, question, schema_text, status, answer, error, charged_cents, created_at, finished_at
+  return store().prepare(`SELECT id, question, schema_text, status, answer, error, charged_cents, created_at, finished_at, change_json IS NOT NULL AS changed
     FROM questions WHERE account_id = ? ORDER BY created_at DESC LIMIT ?`).all(accountId, limit);
 }
 
@@ -305,14 +311,16 @@ export function getQuestion(id) {
 }
 
 /** A good answer: store it and charge once. */
-export function finishQuestion(id, { answer, provider, model, inputTokens, outputTokens, costMicroUsd, ms, priceCents }) {
+export function finishQuestion(id, { answer, provider, model, inputTokens, outputTokens, costMicroUsd, ms, priceCents, change = null }) {
   return tx((d) => {
     const q = d.prepare(`SELECT account_id, status FROM questions WHERE id = ?`).get(id);
     if (!q || q.status !== 'working') return false;
     const charged = applyLedger(d, q.account_id, -priceCents, 'answer', id) ? priceCents : 0;
     d.prepare(`UPDATE questions SET status = 'answered', answer = ?, provider = ?, model = ?, input_tokens = ?, output_tokens = ?,
-      cost_microusd = ?, ms = ?, charged_cents = ?, finished_at = ? WHERE id = ?`)
-      .run(answer, provider, model, inputTokens ?? null, outputTokens ?? null, costMicroUsd ?? null, ms, charged, Date.now(), id);
+      cost_microusd = ?, ms = ?, charged_cents = ?, finished_at = ?, change_json = ? WHERE id = ?`)
+      .run(answer, provider, model, inputTokens ?? null, outputTokens ?? null, costMicroUsd ?? null, ms, charged, Date.now(), change ? JSON.stringify(change) : null, id);
+    // A change that was made (not merely suggested) is the person's schema now: the Ask page prefills it.
+    if (change?.dbml && !change.suggested) d.prepare(`UPDATE accounts SET last_schema = ? WHERE id = ?`).run(change.dbml, q.account_id);
     return true;
   });
 }

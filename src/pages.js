@@ -293,6 +293,10 @@ const PLAYGROUND_JS = `<script>
         let s;
         try { s = await (await fetch('/api/ask/' + j.id, { credentials: 'same-origin' })).json(); } catch (e) { continue; }
         if (s.status === 'working') continue;
+        if (s.status === 'answered' && s.change && !s.change.suggested && window.dbmlLoad) {
+          window.dbmlLoad(s.change.dbml);
+          return end('Done. The schema above now has this change (the diagram is updated):\\n' + s.change.lines.map((l) => '- ' + l).join('\\n'));
+        }
         return end(s.status === 'answered' ? s.answer : (s.error || 'No answer this time. You were not charged.') + (s.answer ? '\\n\\n' + s.answer : ''));
       }
     } catch (e) { end('Could not reach the service. You were not charged.'); }
@@ -416,7 +420,8 @@ ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
 <p>A plain-words answer to a database question, written by an AI model that is handed the engine's exact summary, findings and SQL first. ${h(priceText())} per answer from a prepaid balance; failures are free. Get a personal token at <a href="/ask">/ask</a> (the part of the link after <code>/ask/</code>), add money there, then:</p>
 <pre>curl -s ${h(SITE)}api/ask -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \\
   -d '{"question":"What would you index?","schema":"Table users { id int [pk] }"}'      # {id}
-curl -s ${h(SITE)}api/ask/$ID -H "authorization: Bearer $TOKEN"                        # {status, answer}</pre>
+curl -s ${h(SITE)}api/ask/$ID -H "authorization: Bearer $TOKEN"                        # {status, answer, change}</pre>
+<p>Ask for a change ("add a posts table that references users") and <code>change.dbml</code> is the whole schema after it, checked valid, with <code>change.lines</code> saying what changed. A change that cannot be made valid fails, changes nothing and is not charged.</p>
 <p>Over MCP: send the same <code>Authorization: Bearer</code> header on the connection and call <code>ask_dba</code> (returns an id within 12 s), then <code>ask_dba_result</code> every 5-10 s until the answer is in (usually 30-90 s).</p>
 <pre>claude mcp add --transport http dbml ${h(SITE)}mcp --header "Authorization: Bearer $TOKEN"</pre>
 

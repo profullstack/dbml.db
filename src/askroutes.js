@@ -6,7 +6,7 @@
  *   POST /api/signup         {name?} -> {link}: a new account and personal link (self-serve)
  *   GET  /api/me             name, balance, price, history, last schema
  *   POST /api/ask            {question, schema} -> {id}; answered in the background
- *   GET  /api/ask/<id>       {status, answer, error, elapsed_ms}
+ *   GET  /api/ask/<id>       {status, answer, error, change, elapsed_ms}; change = the checked schema after a change request
  *   POST /api/topup          {amount: 5|10|20} -> {url} CoinPay hosted checkout
  *   GET  /topup/return       CoinPay sends the buyer back here
  *   POST /hooks/coinpay      CoinPay webhook (signed): credits paid top-ups
@@ -28,7 +28,7 @@ import {
   exchangeCoinPayCode, fetchCoinPayUserinfo, generateCoinPayPkcePair, generateCoinPayState, getCoinPayAuthorizeUrl, validateCoinPayState,
 } from '@profullstack/stack/coinpay';
 import { CoinPay, readWebhook, verifyWebhook } from '@profullstack/coinpay-onboard';
-import { FREE_PER_DAY, PRICE_CENTS, freeLeft, startAsk } from './ask.js';
+import { FREE_PER_DAY, PRICE_CENTS, changeOf, freeLeft, startAsk } from './ask.js';
 import { askPage, askSignedOut } from './askpage.js';
 import { SITE } from './pages.js';
 import {
@@ -245,6 +245,8 @@ export function mountAsk(app) {
       status: q.status,
       answer: q.answer,
       error: q.error,
+      // A schema change the dbadmin made: {dbml (checked valid), lines (what changed), mode, suggested?}.
+      change: changeOf(q),
       charged_cents: q.charged_cents,
       elapsed_ms: (q.finished_at || Date.now()) - q.created_at,
       balance_cents: getAccount(account.id).balance_cents,
@@ -340,6 +342,12 @@ export function mountAsk(app) {
   app.post('/admin/api/accounts/:id/link', (c) => {
     const token = reissueToken(c.req.param('id'));
     return token ? c.json({ link: link(token), note: 'the old link no longer works' }) : c.json({ error: 'not found' }, 404);
+  });
+  // An extra sign-in for an account (a session of its own): its personal link and other sessions keep working.
+  // For operator checks on a real account; end it with POST /api/signout, Bearer that token.
+  app.post('/admin/api/accounts/:id/session', (c) => {
+    if (!getAccount(c.req.param('id'))) return c.json({ error: 'not found' }, 404);
+    return c.json({ token: createSession(c.req.param('id')), note: 'an extra session; POST /api/signout with it as the Bearer token ends it' }, 201);
   });
   app.post('/admin/api/accounts/:id/revoke', (c) => (revokeToken(c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: 'not found' }, 404)));
   app.post('/admin/api/topups/:session/settle', async (c) => c.json({ credited: await settleIfPaid(c.req.param('session')) }));

@@ -79,8 +79,12 @@ export const topup = (amount: number) => json<{ url?: string; checkout_url?: str
   body: JSON.stringify({ amount }),
 });
 
+/** A schema change the dbadmin made: the whole file after it (checked valid) and what changed, in plain words. */
+export interface AskChange {
+  dbml: string; lines: string[]; mode: 'patch' | 'replace'; repaired?: boolean; suggested?: boolean;
+}
 export interface Question {
-  id: string; status: 'working' | 'answered' | 'failed'; answer: string | null; error: string | null;
+  id: string; status: 'working' | 'answered' | 'failed'; answer: string | null; error: string | null; change?: AskChange | null;
 }
 export const ask = (question: string, schema: string) => json<{ id: string }>('/api/ask', {
   method: 'POST',
@@ -105,12 +109,6 @@ export async function mcpTools (): Promise<Tool[]> {
   const line = text.split('\n').find((l) => l.startsWith('data:'));
   const msg = JSON.parse(line ? line.slice(5) : text);
   return msg.result?.tools ?? [];
-}
-
-/** The last ```dbml block in an answer, if any. */
-export function dbmlBlock (answer: string | null): string | null {
-  const all = [...(answer || '').matchAll(/```dbml\s*\n([\s\S]*?)```/gi)];
-  return all.length ? all[all.length - 1][1].trim() + '\n' : null;
 }
 
 // ---- c0mpute databases (Postgres 17 + pgvector + PostGIS on the c0mpute network) ----
