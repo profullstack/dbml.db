@@ -109,8 +109,10 @@ export async function attach (name: string, open = false) {
   }
   try {
     const r = await pullSchema(name);
-    // An empty database has no schema to show: keep the file the person has open.
-    if (r.dbml && /\bTable\b/.test(r.dbml)) project.addFile(path, r.dbml);
+    // Always open what the database really has, even when it is empty: the file on
+    // screen must match the database, or the first change could not be built at once
+    // (and an unrelated sample schema would look like the database's).
+    if (r.dbml != null) project.addFile(path, r.dbml);
   } catch { /* the Live DB tab shows the reason when asked */ }
 }
 
