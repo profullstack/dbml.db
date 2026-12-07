@@ -20,6 +20,16 @@ interface LastChange {
   at: number; question: string; file: string; lines: string[]; database: string | null;
 }
 const LAST_KEY = 'dbml.db:dbadmin:last';
+
+/** The gateway in front of the site answers 502/503 now and then (more right after a deploy): try a few times. */
+async function retry<T> (fn: () => Promise<T>, tries = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((res) => setTimeout(res, 1500 * i));
+    }
+  }
+}
 function loadLast (): LastChange | null {
   try { return JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch { return null; }
 }
@@ -62,6 +72,8 @@ export const dba = reactive({
   },
 
   last: loadLast(),
+  // Set when the attached database's schema could not be opened: said on screen.
+  attachNote: '',
 });
 
 let editorRef: Ref<monaco.editor.IStandaloneCodeEditor | null> | undefined;
@@ -84,8 +96,11 @@ export function initDbadmin (): Promise<void> {
     await refreshAccount();
     if (!dba.account?.c0mpute) return;
     try {
-      dba.databases = (await listDatabases()).databases;
-    } catch { return; }
+      dba.databases = (await retry(listDatabases)).databases;
+    } catch (e) {
+      if (hashDb()) dba.attachNote = `Could not list your databases just now (${(e as Error).message}), so database ${hashDb()} is not attached. Reload the page to try again.`;
+      return;
+    }
     const want = hashDb();
     if (want && dba.databases.some((d) => d.name === want)) await attach(want, true);
   })();
@@ -100,6 +115,7 @@ export async function refreshAccount () {
 /** Attach a database; with `open`, show its live schema (an existing /live file is kept as it is). */
 export async function attach (name: string, open = false) {
   dba.database = name;
+  dba.attachNote = '';
   if (!name || !open) return;
   const project = useProjectStore();
   const path = livePath(name);
@@ -108,12 +124,14 @@ export async function attach (name: string, open = false) {
     return;
   }
   try {
-    const r = await pullSchema(name);
+    const r = await retry(() => pullSchema(name));
     // Always open what the database really has, even when it is empty: the file on
     // screen must match the database, or the first change could not be built at once
     // (and an unrelated sample schema would look like the database's).
     if (r.dbml != null) project.addFile(path, r.dbml);
-  } catch { /* the Live DB tab shows the reason when asked */ }
+  } catch (e) {
+    dba.attachNote = `Could not read database ${name} just now (${(e as Error).message}), so the file open is NOT its schema. Reload the page to try again.`;
+  }
 }
 
 function resetResult () {
