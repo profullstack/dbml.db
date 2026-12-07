@@ -35,6 +35,7 @@
           id="livedb-pick"
           v-model="selected"
           class="border border-gray-300 rounded px-2 py-1"
+          @change="picked"
         >
           <option
             v-for="d in dbs"
@@ -196,6 +197,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { dba } from '@/services/dbadmin';
 import { useProjectStore } from '@/stores/projectStore';
 import {
   SITE, applyDeploy, listDatabases, me2, planDeploy, pullSchema, runSql, type LiveDb, type Me, type Plan,
@@ -226,7 +228,9 @@ async function loadDbs () {
   try {
     dbs.value = (await listDatabases()).databases;
     const fromHash = /(?:^|[#&])db=([a-z0-9-]+)/.exec(window.location.hash)?.[1];
-    if (fromHash && dbs.value.some((d) => d.name === fromHash)) selected.value = fromHash;
+    // The database the dbadmin tab is attached to wins, so both tabs talk about the same one.
+    if (dba.database && dbs.value.some((d) => d.name === dba.database)) selected.value = dba.database;
+    else if (fromHash && dbs.value.some((d) => d.name === fromHash)) selected.value = fromHash;
     else if (!selected.value && dbs.value.length) selected.value = (dbs.value.find((d) => d.status === 'ready') || dbs.value[0]).name;
   } catch (e) { say((e as Error).message, true); }
 }
@@ -275,6 +279,9 @@ async function run () {
     say('');
   } catch (e) { result.value = null; say((e as Error).message, true); } finally { busy.value = false; }
 }
+
+// Picking a database here by hand attaches the dbadmin to it too (never the automatic first pick).
+function picked () { if (selected.value) dba.database = selected.value; }
 
 onMounted(async () => {
   account.value = await me2();

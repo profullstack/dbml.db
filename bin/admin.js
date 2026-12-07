@@ -7,6 +7,7 @@
  *   node bin/admin.js credit <account-id> 500                           # cents (negative takes back)
  *   node bin/admin.js link <account-id>                                 # new link, old one stops working
  *   node bin/admin.js revoke <account-id>                               # link off, no new one
+ *   node bin/admin.js session <account-id>                              # an extra sign-in token; the link keeps working
  *   node bin/admin.js costs                                             # answers and real cost by provider
  *   node bin/admin.js backup <file>                                     # download the whole SQLite database
  *
@@ -42,6 +43,7 @@ try {
   else if (cmd === 'credit') out = await call('POST', `/admin/api/accounts/${a}/credit`, { cents: Number(b) });
   else if (cmd === 'link') out = await call('POST', `/admin/api/accounts/${a}/link`);
   else if (cmd === 'revoke') out = await call('POST', `/admin/api/accounts/${a}/revoke`);
+  else if (cmd === 'session') out = await call('POST', `/admin/api/accounts/${a}/session`);
   else if (cmd === 'costs') out = await call('GET', '/admin/api/costs');
   else if (cmd === 'backup') {
     const r = await fetch(`${API}/admin/api/backup`, { headers: { authorization: `Bearer ${KEY}` } });
@@ -53,7 +55,7 @@ try {
     out = { saved: a || 'dbml-db.sqlite', bytes: buf.length };
   }
   else {
-    console.log('usage: admin.js create <name> [--credit cents] | list | credit <id> <cents> | link <id> | revoke <id> | costs | backup <file>');
+    console.log('usage: admin.js create <name> [--credit cents] | list | credit <id> <cents> | link <id> | revoke <id> | session <id> | costs | backup <file>');
     process.exit(2);
   }
   console.log(JSON.stringify(out, null, 2));

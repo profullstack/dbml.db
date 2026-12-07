@@ -58,6 +58,26 @@ review answers. 5 cents per answered question from a prepaid balance; failures
 are free. Top up $5/$10/$20 through CoinPay's hosted checkout (no
 subscriptions).
 
+**It makes the change, it does not only describe it.** Ask for a change ("add a
+posts table that references users", "fix this file") and the agent answers in
+a strict patch form: the complete `Table` blocks it adds or changes in one
+```` ```dbml ```` block, `REMOVE:` and `SUMMARY:` lines. `src/patch.js` merges
+that into the document (same-named blocks are replaced, new ones appended,
+removed tables take their references along, the rest of the file is kept byte
+for byte), repairs the slips small models make (`Table x ( ... )`, SQL-style
+columns, unquoted `now()`), and accepts the result only if the real DBML
+parser does. A reply in prose or in DBML the checker refuses is sent back to
+the model with the reason; when no usable change comes, the question fails,
+says so, changes nothing and is not charged. The same checks apply to the
+c0mpute model and the paid fallback. `GET /api/ask/<id>` then carries
+`change: {dbml, lines, mode}`: the whole schema after the change and what
+changed in plain words. In the editor the file is updated at once (with Undo),
+and with a c0mpute database attached (`/playground/#db=<name>`) the change is
+built there: additive steps run right away when the file matched the database
+before the change, anything else waits for one button, and steps that delete
+data always ask separately. A schema offered inside an answer to a question is
+only a suggestion (`change.suggested`), and only when it checks out.
+
 - **People:** the "Ask the DBA agent" button on the home page asks about the
   playground's schema in place; `/ask` is the full page with every past answer.
   Anyone gets a personal link there (`POST /api/signup`, 5 per IP per hour,
@@ -184,8 +204,8 @@ schemas: `GET /api/v1/examples`. Code: `src/kinds.js`.
 by Holistics (Apache-2.0, see `playground/LICENSE` and `playground/NOTICE`;
 forked at upstream `b2ae4c1`). It keeps the multi-file Monaco editor, live
 diagnostics and parser views, and adds three tabs backed by this server:
-**Diagram** (`/api/v1/diagram`), **Ask AI** (the DBA agent, with one-click
-apply of a revised schema) and **MCP** (connect config and the live tool list).
+**Diagram** (`/api/v1/diagram`), **c0mpute dbadmin** (the DBA agent: it
+applies the change you ask for to the file and to the attached database) and **MCP** (connect config and the live tool list).
 
 ```sh
 cd playground && npm ci && VITE_DBML_API=https://dbml.db.pit.world npx vite  # dev on :3001

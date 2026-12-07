@@ -104,6 +104,7 @@ import {
 } from '@phosphor-icons/vue';
 import DiagramTab from './tabs/DiagramTab.vue';
 import AskTab from './tabs/AskTab.vue';
+import { initDbadmin } from '@/services/dbadmin';
 import McpTab from './tabs/McpTab.vue';
 import LiveDbTab from './tabs/LiveDbTab.vue';
 import TokensTab from './tabs/TokensTab.vue';
@@ -188,8 +189,10 @@ const activeTab = computed({
   get: () => user.prefs.activeOutputTab,
   set: (v: OutputTabId) => { user.set('activeOutputTab', v); },
 });
-// dbml.db: /playground/#db=<name> (from My databases) opens the Live DB tab.
-if (/(?:^|[#&])db=/.test(window.location.hash)) activeTab.value = OutputTabId.LiveDb;
+// dbml.db: /playground/#db=<name> (from My databases) attaches that database: its live schema
+// opens in the editor and the dbadmin tab, which builds what is asked for, comes up.
+if (/(?:^|[#&])db=/.test(window.location.hash)) activeTab.value = OutputTabId.Ask;
+initDbadmin();
 const DECOR_STORAGE_KEY = 'playground:showDecorations';
 
 function loadDecorPrefs (): Record<string, boolean> {

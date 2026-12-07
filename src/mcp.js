@@ -6,7 +6,7 @@ import {
 } from './dbml.js';
 import { diagram } from './diagram.js';
 import { exportSchema, EXPORT_TARGET_NAMES } from './dbml.js';
-import { FREE_PER_DAY, PRICE_CENTS, startAsk } from './ask.js';
+import { FREE_PER_DAY, PRICE_CENTS, changeOf, startAsk } from './ask.js';
 import { accountByToken, getAccount, getQuestion } from './store.js';
 import { SYNTAX } from './syntax.js';
 import { databases, sql as dbSql, C0mputeError } from './c0mpute.js';
@@ -42,6 +42,7 @@ function questionView(q, accountId) {
     status: q.status,
     answer: q.answer,
     error: q.error,
+    change: changeOf(q),
     charged_cents: q.charged_cents,
     balance_cents: getAccount(accountId)?.balance_cents ?? null,
   };
@@ -123,7 +124,7 @@ export function buildMcpServer({ token = null } = {}) {
   }, run(() => SYNTAX));
 
   server.registerTool('ask_dba', {
-    description: `Ask the DBA agent a database question about a schema (DBML or SQL DDL): what is wrong, how to index, how to migrate, SQL for a dialect. The answer is written by an AI model given the review engine's exact findings and SQL, with that exact output appended. The first ${FREE_PER_DAY()} answers each UTC day are free; after that ${PRICE_CENTS()} cents per answer from the token's prepaid balance; failures are free. An answer usually takes 30-90 s: this returns within wait_seconds (max 12, the gateway closes longer requests) with status "working" and an id; call ask_dba_result with that id every 5-10 s until status is "answered" or "failed".`,
+    description: `Ask the DBA agent a database question about a schema (DBML or SQL DDL): what is wrong, how to index, how to migrate, SQL for a dialect; or ask it to change the schema (add a table, fix the file) and the result carries change.dbml, the whole schema after the change, checked valid, with change.lines saying what changed (a change that cannot be made valid fails and is not charged). The answer is written by an AI model given the review engine's exact findings and SQL, with that exact output appended. The first ${FREE_PER_DAY()} answers each UTC day are free; after that ${PRICE_CENTS()} cents per answer from the token's prepaid balance; failures are free. An answer usually takes 30-90 s: this returns within wait_seconds (max 12, the gateway closes longer requests) with status "working" and an id; call ask_dba_result with that id every 5-10 s until status is "answered" or "failed".`,
     inputSchema: {
       question: z.string().describe('The question, in plain words'),
       schema: z.string().optional().describe('DBML or SQL CREATE TABLE statements'),
