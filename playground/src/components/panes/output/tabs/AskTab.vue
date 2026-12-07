@@ -78,6 +78,14 @@
         >Each change you ask for is run in <strong>{{ dba.database }}</strong> as soon as it is made. Steps that delete data always ask first.</span>
       </div>
 
+      <p
+        v-if="dba.attachNote"
+        class="text-xs border border-red-300 bg-red-50 text-red-800 rounded p-2 m-0"
+        role="alert"
+      >
+        {{ dba.attachNote }}
+      </p>
+
       <textarea
         v-model="q"
         rows="3"
