@@ -1,7 +1,7 @@
 <template>
   <div class="h-screen flex flex-col bg-slate-100">
     <header class="bg-white border-b border-gray-200 flex-shrink-0 h-14">
-      <div class="w-full h-full px-6 flex justify-between items-center">
+      <div class="w-full h-full px-2 md:px-6 flex justify-between items-center">
         <div class="flex items-center gap-3">
           <a
             href="/"
@@ -12,7 +12,7 @@
               alt=""
               class="h-6 w-6"
             >
-            <span class="text-base font-semibold text-gray-900 whitespace-nowrap">dbml.db playground</span>
+            <span class="text-base font-semibold text-gray-900 whitespace-nowrap">dbml.db<span class="hidden sm:inline"> playground</span></span>
           </a>
           <span class="hidden lg:inline px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 rounded-full whitespace-nowrap">
             parser {{ displayVersion === 'development' ? 'development' : `v${displayVersion}` }}
@@ -150,7 +150,7 @@
           </button>
           <a
             href="/docs"
-            class="text-sm text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
+            class="hidden sm:inline text-sm text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
           >
             API docs
           </a>
@@ -165,7 +165,7 @@
           <a
             href="https://github.com/profullstack/dbml.db"
             target="_blank"
-            class="text-gray-600 hover:text-gray-900 transition-colors"
+            class="hidden sm:block text-gray-600 hover:text-gray-900 transition-colors"
             aria-label="GitHub"
           >
             <svg
@@ -209,7 +209,7 @@
       <div class="h-full bg-blue-500 animate-pulse w-full" />
     </div>
 
-    <main class="flex-1 overflow-hidden p-2">
+    <main class="flex-1 overflow-auto p-2 md:overflow-hidden">
       <SplitPanel v-model="user.prefs.panelSizes">
         <template #panel-0>
           <FilesPane />
@@ -222,7 +222,7 @@
           />
         </template>
         <template #panel-2>
-          <div class="flex flex-col h-full bg-white rounded border border-gray-200 overflow-hidden min-w-[260px]">
+          <div class="flex flex-col h-full bg-white rounded border border-gray-200 overflow-hidden">
             <OutputPane ref="outputPaneRef" />
           </div>
         </template>

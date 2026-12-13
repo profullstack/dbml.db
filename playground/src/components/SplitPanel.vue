@@ -1,8 +1,8 @@
 <template>
   <div
     ref="containerRef"
-    class="grid h-full"
-    :style="{ gridTemplateColumns }"
+    class="grid grid-cols-1 grid-rows-[7rem_minmax(11rem,40dvh)_minmax(23rem,65dvh)] gap-2 md:h-full md:grid-cols-[var(--panel-columns)] md:grid-rows-1 md:gap-0"
+    :style="{ '--panel-columns': gridTemplateColumns }"
   >
     <template
       v-for="(_, index) in panelSizes"
@@ -10,7 +10,7 @@
     >
       <div
         v-if="index > 0"
-        class="w-2 cursor-col-resize select-none hover:bg-blue-100 transition-colors"
+        class="hidden md:block w-2 cursor-col-resize select-none hover:bg-blue-100 transition-colors"
         @mousedown="startResize(index - 1, $event)"
       />
       <div class="overflow-hidden min-w-0">

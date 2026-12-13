@@ -106,7 +106,7 @@ export async function layout({ title, description, path = '/' }, body, script = 
 <script type="module" data-webmcp src="https://cdn.jsdelivr.net/npm/@profullstack/webmcp@0.2.1/src/embed.js" data-mcp="/mcp" data-pages='{"home":"/","docs":"/docs"}'></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/playground/">Editor</a><a href="/databases">Databases</a><a href="/#playground">Playground</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
+<header class="top"><a class="brand" href="/">dbml<span>.db</span></a><nav><a href="/playground/">Playground</a><a href="/databases">Databases</a><a href="/docs">Docs</a><a href="/docs#mcp">MCP</a><a href="https://github.com/profullstack/dbml.db">GitHub</a></nav></header>
 <main>${body}</main>
 ${site}
 ${pit}
@@ -321,7 +321,7 @@ export async function homePage() {
 <p class="lede"><strong>SQL, document and vector databases.</strong> Model Postgres tables, MongoDB collections and vector indexes (pgvector, Qdrant, Pinecone) in one schema with DBML-X: plain DBML plus <code>Metadata Table t { kind: 'collection' | 'vector' }</code>. <a href="/playground/">Open the editor</a> and pick New, or read the <a href="/api/v1/syntax">cheat sheet</a>.</p>
 <p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
 
-<p><a class="askbig" href="#dba">Ask the DBA agent</a> <a href="/playground/">Open the full editor</a> (multi-file DBML, live errors, ER diagram, Ask AI and MCP)</p>
+<p><a class="askbig" href="/playground/?tab=diagram">Open visual editor</a> <a href="/playground/?tab=reference">DBML syntax reference</a> · <a href="#dba">Ask the DBA agent</a></p>
 <p class="lede">A DBA as a service: an AI agent that answers database questions in plain words, grounded in an exact check of your schema (the same review engine as the API), so table names, findings and SQL are real. Pay as you go: ${h(priceText())} a question from a prepaid balance, no subscription. Agents can ask it too, over the API and MCP.</p>
 
 <div class="cards">
@@ -331,7 +331,8 @@ export async function homePage() {
   <div class="card"><h3>MCP</h3><p>Streamable HTTP at <code>${h(SITE)}mcp</code>: ${TOOL_NAMES.length} tools, same answers as the API.</p></div>
 </div>
 
-<h2 id="playground">Playground</h2>
+<h2 id="playground">Quick DBML demo</h2>
+<p><a href="/playground/?tab=diagram">Open Diagram Edit</a> or read the <a href="/playground/?tab=reference">inline syntax reference</a> in the full playground.</p>
 <div class="grid">
   <div>
     <textarea id="src" spellcheck="false" aria-label="DBML or SQL input">${h(SAMPLE)}</textarea>

@@ -52,19 +52,27 @@ jobs:
             fi
           fi
 
-      - name: Verify the revision at the public URL
+      - name: Verify the revision and playground at the public URL
         if: steps.release.outputs.deployed == 'true'
         run: |
           set -euo pipefail
-          for attempt in {1..18}; do
+          site=https://dbml.db.pit.world
+          # A stateful app can take several minutes to restore its snapshot and switch primary.
+          for attempt in {1..96}; do
             probe="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt"
             if curl -fsS --max-time 10 -H 'Cache-Control: no-cache' \
-              "https://dbml.db.pit.world/health?probe=$probe" |
+              "$site/health?probe=$probe" |
               jq -e --arg revision "$REVISION" '.ok == true and .revision == $revision' >/dev/null; then
-              echo "Production is serving $REVISION."
-              exit 0
+              if page=$(curl -fsS --max-time 15 "$site/playground/"); then
+                entry=$(printf '%s\n' "$page" | sed -n 's/.*<script type="module"[^>]*src="\([^"]*\)".*/\1/p')
+                if [[ "$entry" == /playground/assets/*.js ]] &&
+                  curl -fsSI --max-time 10 "$site$entry" >/dev/null; then
+                  echo "Production is serving $REVISION and its playground bundle."
+                  exit 0
+                fi
+              fi
             fi
             sleep 5
           done
-          echo "Production did not report deployed revision $REVISION." >&2
+          echo "Production did not serve revision $REVISION with a reachable playground bundle." >&2
           exit 1
