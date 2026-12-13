@@ -154,14 +154,13 @@
           >
             API docs
           </a>
-          <a
-            href="https://dbml.dbdiagram.io/docs"
-            target="_blank"
-            rel="noopener"
-            class="text-sm text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
+          <button
+            type="button"
+            class="text-sm text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap cursor-pointer"
+            @click="user.set('activeOutputTab', OutputTabId.Reference)"
           >
             DBML syntax
-          </a>
+          </button>
           <AccountMenu @error="signinError = $event" />
           <a
             href="https://github.com/profullstack/dbml.db"

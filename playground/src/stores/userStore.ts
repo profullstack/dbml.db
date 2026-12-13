@@ -10,6 +10,7 @@ export enum OutputTabId {
   Diagnostics = 'diagnostics',
   // dbml.db additions
   Diagram = 'diagram',
+  Reference = 'reference',
   Ask = 'ask',
   Mcp = 'mcp',
   LiveDb = 'livedb',
