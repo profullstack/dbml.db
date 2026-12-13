@@ -1,0 +1,287 @@
+// Database Sample | https://databasesample.com/database/hotel-reservation-system-database
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "VehicleRentals" {
+  "RentalID" INT [pk, increment]
+  "GuestID" INT
+  "VehicleType" VARCHAR(50)
+  "StartDate" TIMESTAMP
+  "EndDate" TIMESTAMP
+  "TotalCost" DECIMAL(10,2)
+}
+
+Table "Payments" {
+  "PaymentID" INT [pk, increment]
+  "ReservationID" INT
+  "Amount" DECIMAL(10,2)
+  "PaymentDate" TIMESTAMP
+  "PaymentMethod" varchar(255)
+  "Status" varchar(255)
+}
+
+Table "Services" {
+  "ServiceID" INT [pk, increment]
+  "ServiceName" VARCHAR(100)
+  "Price" DECIMAL(10,2)
+  "Description" TEXT
+}
+
+Table "DiningOrders" {
+  "OrderID" INT [pk, increment]
+  "ReservationID" INT
+  "EmployeeID" INT
+  "TotalAmount" DECIMAL(10,2)
+  "OrderDate" TIMESTAMP
+  "Status" varchar(255)
+}
+
+Table "RoomInventory" {
+  "InventoryID" INT [pk, increment]
+  "RoomID" INT
+  "ItemName" VARCHAR(100)
+  "Quantity" INT
+}
+
+Table "Employees" {
+  "EmployeeID" INT [pk, increment]
+  "FirstName" VARCHAR(50)
+  "LastName" VARCHAR(50)
+  "Email" VARCHAR(100) [unique]
+  "Phone" VARCHAR(20)
+  "Role" varchar(255)
+  "Salary" DECIMAL(10,2)
+}
+
+Table "Suppliers" {
+  "SupplierID" INT [pk, increment]
+  "Name" VARCHAR(100)
+  "Contact" VARCHAR(50)
+  "Email" VARCHAR(100)
+}
+
+Table "Refunds" {
+  "RefundID" INT [pk, increment]
+  "PaymentID" INT
+  "RefundAmount" DECIMAL(10,2)
+  "RefundDate" TIMESTAMP
+}
+
+Table "Amenities" {
+  "AmenityID" INT [pk, increment]
+  "Name" VARCHAR(100)
+  "Description" TEXT
+}
+
+Table "ConferenceRooms" {
+  "ConferenceID" INT [pk, increment]
+  "Name" VARCHAR(100)
+  "Capacity" INT
+  "PricePerHour" DECIMAL(10,2)
+}
+
+Table "AppliedPromotions" {
+  "AppliedID" INT [pk, increment]
+  "ReservationID" INT
+  "PromotionID" INT
+}
+
+Table "RoomTypes" {
+  "RoomTypeID" INT [pk, increment]
+  "TypeName" VARCHAR(50)
+  "Capacity" INT
+  "Description" TEXT
+}
+
+Table "LoyaltyProgram" {
+  "ProgramID" INT [pk, increment]
+  "GuestID" INT
+  "Points" INT
+}
+
+Table "RoomAmenities" {
+  "RoomAmenityID" INT [pk, increment]
+  "RoomID" INT
+  "AmenityID" INT
+}
+
+Table "Reservations" {
+  "ReservationID" INT [pk, increment]
+  "GuestID" INT
+  "RoomID" INT
+  "CheckInDate" DATE
+  "CheckOutDate" DATE
+  "Status" varchar(255)
+  "TotalPrice" DECIMAL(10,2)
+}
+
+Table "ConferenceRoomBookings" {
+  "BookingID" INT [pk, increment]
+  "ConferenceID" INT
+  "GuestID" INT
+  "StartTime" TIMESTAMP
+  "EndTime" TIMESTAMP
+}
+
+Table "GuestEventParticipation" {
+  "ParticipationID" INT [pk, increment]
+  "GuestID" INT
+  "EventID" INT
+}
+
+Table "HotelBranches" {
+  "BranchID" INT [pk, increment]
+  "Name" VARCHAR(100)
+  "Location" TEXT
+  "ManagerID" INT
+}
+
+Table "Inventory" {
+  "InventoryID" INT [pk, increment]
+  "ItemName" VARCHAR(100)
+  "Quantity" INT
+  "SupplierID" INT
+}
+
+Table "Feedback" {
+  "FeedbackID" INT [pk, increment]
+  "GuestID" INT
+  "ReservationID" INT
+  "Rating" INT
+  "Comments" TEXT
+  "FeedbackDate" TIMESTAMP
+}
+
+Table "ServiceUsage" {
+  "ServiceUsageID" INT [pk, increment]
+  "ReservationID" INT
+  "ServiceID" INT
+  "Quantity" INT
+  "TotalCost" DECIMAL(10,2)
+  "UsageDate" TIMESTAMP
+}
+
+Table "Housekeeping" {
+  "HousekeepingID" INT [pk, increment]
+  "RoomID" INT
+  "EmployeeID" INT
+  "CleaningDate" TIMESTAMP
+  "Status" varchar(255)
+}
+
+Table "Rooms" {
+  "RoomID" INT [pk, increment]
+  "RoomNumber" VARCHAR(10) [unique]
+  "RoomTypeID" INT
+  "Floor" INT
+  "Status" varchar(255)
+  "PricePerNight" DECIMAL(10,2)
+}
+
+Table "HotelEvents" {
+  "EventID" INT [pk, increment]
+  "Name" VARCHAR(100)
+  "Description" TEXT
+  "EventDate" TIMESTAMP
+  "Organizer" VARCHAR(100)
+}
+
+Table "Guests" {
+  "GuestID" INT [pk, increment]
+  "FirstName" VARCHAR(50)
+  "LastName" VARCHAR(50)
+  "Email" VARCHAR(100) [unique]
+  "Phone" VARCHAR(20)
+  "Address" TEXT
+  "IDProof" VARCHAR(50)
+}
+
+Table "MaintenanceRequests" {
+  "RequestID" INT [pk, increment]
+  "RoomID" INT
+  "EmployeeID" INT
+  "IssueDescription" TEXT
+  "RequestDate" TIMESTAMP
+  "Status" varchar(255)
+}
+
+Table "MenuItems" {
+  "MenuItemID" INT
+  "RestaurantID" INT
+  "ItemName" VARCHAR(100)
+  "Description" VARCHAR(255)
+  "Price" DECIMAL(10,2)
+}
+
+Table "DiningOrderItems" {
+  "ItemID" INT [pk, increment]
+  "OrderID" INT
+  "ItemName" VARCHAR(100)
+  "Quantity" INT
+  "Price" DECIMAL(10,2)
+}
+
+Table "Promotions" {
+  "PromotionID" INT [pk, increment]
+  "Code" VARCHAR(50) [unique]
+  "DiscountPercentage" DECIMAL(5,2)
+  "StartDate" DATE
+  "EndDate" DATE
+}
+
+Ref:"Reservations"."ReservationID" < "DiningOrders"."ReservationID"
+
+Ref:"Guests"."GuestID" < "VehicleRentals"."GuestID"
+
+Ref:"DiningOrders"."OrderID" < "DiningOrderItems"."OrderID"
+
+Ref:"Employees"."EmployeeID" < "DiningOrders"."EmployeeID"
+
+Ref:"RoomTypes"."RoomTypeID" < "Rooms"."RoomTypeID"
+
+Ref:"Employees"."EmployeeID" < "Housekeeping"."EmployeeID"
+
+Ref:"Employees"."EmployeeID" < "MaintenanceRequests"."EmployeeID"
+
+Ref:"Suppliers"."SupplierID" < "Inventory"."SupplierID"
+
+Ref:"Payments"."PaymentID" < "Refunds"."PaymentID"
+
+Ref:"Reservations"."ReservationID" < "AppliedPromotions"."ReservationID"
+
+Ref:"Guests"."GuestID" < "GuestEventParticipation"."GuestID"
+
+Ref:"Reservations"."ReservationID" < "Payments"."ReservationID"
+
+Ref:"ConferenceRooms"."ConferenceID" < "ConferenceRoomBookings"."ConferenceID"
+
+Ref:"Amenities"."AmenityID" < "RoomAmenities"."AmenityID"
+
+Ref:"Guests"."GuestID" < "ConferenceRoomBookings"."GuestID"
+
+Ref:"Guests"."GuestID" < "Reservations"."GuestID"
+
+Ref:"Guests"."GuestID" < "LoyaltyProgram"."GuestID"
+
+Ref:"Rooms"."RoomID" < "MaintenanceRequests"."RoomID"
+
+Ref:"HotelEvents"."EventID" < "GuestEventParticipation"."EventID"
+
+Ref:"Employees"."EmployeeID" < "HotelBranches"."ManagerID"
+
+Ref:"Rooms"."RoomID" < "Housekeeping"."RoomID"
+
+Ref:"Reservations"."ReservationID" < "ServiceUsage"."ReservationID"
+
+Ref:"Guests"."GuestID" < "Feedback"."GuestID"
+
+Ref:"Services"."ServiceID" < "ServiceUsage"."ServiceID"
+
+Ref:"Promotions"."PromotionID" < "AppliedPromotions"."PromotionID"
+
+Ref:"Rooms"."RoomID" < "Reservations"."RoomID"
+
+Ref:"Rooms"."RoomID" < "RoomInventory"."RoomID"
+
+Ref:"Reservations"."ReservationID" < "Feedback"."ReservationID"
+
+Ref:"Rooms"."RoomID" < "RoomAmenities"."RoomID"

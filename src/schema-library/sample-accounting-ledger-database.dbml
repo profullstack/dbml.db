@@ -1,0 +1,401 @@
+// Database Sample | https://databasesample.com/database/accounting-ledger-database
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "fiscal_years" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "start_date" DATE [not null]
+  "end_date" DATE [not null]
+  "is_closed" BOOLEAN [not null]
+}
+
+Table "customers" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "name" VARCHAR(255) [not null]
+  "tax_number" VARCHAR(100) [not null]
+  "email" VARCHAR(255) [not null]
+  "phone" VARCHAR(50) [not null]
+  "address" VARCHAR(500) [not null]
+}
+
+Table "budgets" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "fiscal_year_id" INTEGER [not null]
+  "name" VARCHAR(100) [not null]
+}
+
+Table "budget_lines" {
+  "id" INTEGER [pk]
+  "budget_id" INTEGER [not null]
+  "account_id" INTEGER [not null]
+  "amount" DECIMAL(15,2) [not null]
+}
+
+Table "account_types" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "normal_balance" VARCHAR(10) [not null]
+}
+
+Table "vendor_payments" {
+  "id" INTEGER [pk]
+  "vendor_id" INTEGER [not null]
+  "accounting_period_id" INTEGER [not null]
+  "payment_date" DATE [not null]
+  "reference_number" VARCHAR(100) [not null]
+  "amount" DECIMAL(15,2) [not null]
+}
+
+Table "cost_centers" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "code" VARCHAR(50) [not null]
+  "name" VARCHAR(150) [not null]
+}
+
+Table "journal_entries" {
+  "id" INTEGER [pk]
+  "journal_id" INTEGER [not null]
+  "accounting_period_id" INTEGER [not null]
+  "user_id" INTEGER [not null]
+  "entry_date" DATE [not null]
+  "posting_date" DATE [not null]
+  "reference_number" VARCHAR(100) [not null]
+  "description" VARCHAR(255) [not null]
+  "is_posted" BOOLEAN [not null]
+}
+
+Table "accounts" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "account_group_id" INTEGER [not null]
+  "code" VARCHAR(50) [not null]
+  "name" VARCHAR(150) [not null]
+  "description" VARCHAR(255) [not null]
+  "is_active" BOOLEAN [not null]
+}
+
+Table "bank_statements" {
+  "id" INTEGER [pk]
+  "bank_account_id" INTEGER [not null]
+  "statement_number" VARCHAR(100) [not null]
+  "start_date" DATE [not null]
+  "end_date" DATE [not null]
+  "opening_balance" DECIMAL(15,2) [not null]
+  "closing_balance" DECIMAL(15,2) [not null]
+}
+
+Table "users" {
+  "id" INTEGER [pk]
+  "username" VARCHAR(100) [not null]
+  "email" VARCHAR(255) [not null]
+  "password_hash" VARCHAR(255) [not null]
+  "is_active" BOOLEAN [not null]
+}
+
+Table "depreciations" {
+  "id" INTEGER [pk]
+  "fixed_asset_id" INTEGER [not null]
+  "journal_entry_id" INTEGER [not null]
+  "depreciation_date" DATE [not null]
+  "amount" DECIMAL(15,2) [not null]
+}
+
+Table "companies" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(255) [not null]
+  "registration_number" VARCHAR(100) [not null]
+  "tax_number" VARCHAR(100) [not null]
+  "currency" VARCHAR(3) [not null]
+  "address" VARCHAR(500) [not null]
+}
+
+Table "projects" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "code" VARCHAR(50) [not null]
+  "name" VARCHAR(150) [not null]
+  "start_date" DATE [not null]
+  "end_date" DATE [not null]
+}
+
+Table "bills" {
+  "id" INTEGER [pk]
+  "vendor_id" INTEGER [not null]
+  "accounting_period_id" INTEGER [not null]
+  "bill_number" VARCHAR(100) [not null]
+  "issue_date" DATE [not null]
+  "due_date" DATE [not null]
+  "status" VARCHAR(50) [not null]
+}
+
+Table "journals" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "code" VARCHAR(10) [not null]
+  "name" VARCHAR(100) [not null]
+}
+
+Table "vendors" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "name" VARCHAR(255) [not null]
+  "tax_number" VARCHAR(100) [not null]
+  "email" VARCHAR(255) [not null]
+  "phone" VARCHAR(50) [not null]
+  "address" VARCHAR(500) [not null]
+}
+
+Table "invoice_lines" {
+  "id" INTEGER [pk]
+  "invoice_id" INTEGER [not null]
+  "account_id" INTEGER [not null]
+  "tax_rate_id" INTEGER [not null]
+  "description" VARCHAR(255) [not null]
+  "quantity" DECIMAL(12,4) [not null]
+  "unit_price" DECIMAL(15,4) [not null]
+  "amount" DECIMAL(15,2) [not null]
+  "tax_amount" DECIMAL(15,2) [not null]
+}
+
+Table "bank_accounts" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "account_id" INTEGER [not null]
+  "bank_name" VARCHAR(150) [not null]
+  "account_number" VARCHAR(100) [not null]
+  "routing_number" VARCHAR(100) [not null]
+  "currency" VARCHAR(3) [not null]
+}
+
+Table "bill_lines" {
+  "id" INTEGER [pk]
+  "bill_id" INTEGER [not null]
+  "account_id" INTEGER [not null]
+  "tax_rate_id" INTEGER [not null]
+  "description" VARCHAR(255) [not null]
+  "quantity" DECIMAL(12,4) [not null]
+  "unit_price" DECIMAL(15,4) [not null]
+  "amount" DECIMAL(15,2) [not null]
+  "tax_amount" DECIMAL(15,2) [not null]
+}
+
+Table "user_roles" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "role_id" INTEGER [not null]
+}
+
+Table "bank_statement_lines" {
+  "id" INTEGER [pk]
+  "bank_statement_id" INTEGER [not null]
+  "transaction_date" DATE [not null]
+  "value_date" DATE [not null]
+  "description" VARCHAR(255) [not null]
+  "reference_number" VARCHAR(100) [not null]
+  "amount" DECIMAL(15,2) [not null]
+}
+
+Table "invoices" {
+  "id" INTEGER [pk]
+  "customer_id" INTEGER [not null]
+  "accounting_period_id" INTEGER [not null]
+  "invoice_number" VARCHAR(100) [not null]
+  "issue_date" DATE [not null]
+  "due_date" DATE [not null]
+  "status" VARCHAR(50) [not null]
+}
+
+Table "tax_rates" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "name" VARCHAR(100) [not null]
+  "rate" DECIMAL(5,4) [not null]
+}
+
+Table "customer_payments" {
+  "id" INTEGER [pk]
+  "customer_id" INTEGER [not null]
+  "accounting_period_id" INTEGER [not null]
+  "payment_date" DATE [not null]
+  "reference_number" VARCHAR(100) [not null]
+  "amount" DECIMAL(15,2) [not null]
+}
+
+Table "account_groups" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "account_type_id" INTEGER [not null]
+  "code" VARCHAR(50) [not null]
+  "name" VARCHAR(150) [not null]
+  "parent_group_id" INTEGER
+}
+
+Table "accounting_periods" {
+  "id" INTEGER [pk]
+  "fiscal_year_id" INTEGER [not null]
+  "period_number" INTEGER [not null]
+  "start_date" DATE [not null]
+  "end_date" DATE [not null]
+  "is_closed" BOOLEAN [not null]
+}
+
+Table "roles" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "journal_lines" {
+  "id" INTEGER [pk]
+  "journal_entry_id" INTEGER [not null]
+  "account_id" INTEGER [not null]
+  "cost_center_id" INTEGER
+  "project_id" INTEGER
+  "tax_rate_id" INTEGER
+  "description" VARCHAR(255) [not null]
+  "debit" DECIMAL(15,2) [not null]
+  "credit" DECIMAL(15,2) [not null]
+}
+
+Table "reconciliations" {
+  "id" INTEGER [pk]
+  "bank_statement_line_id" INTEGER [not null]
+  "journal_line_id" INTEGER [not null]
+  "reconciliation_date" DATE [not null]
+}
+
+Table "asset_categories" {
+  "id" INTEGER [pk]
+  "company_id" INTEGER [not null]
+  "name" VARCHAR(100) [not null]
+  "asset_account_id" INTEGER [not null]
+  "depreciation_account_id" INTEGER [not null]
+  "expense_account_id" INTEGER [not null]
+  "depreciation_method" VARCHAR(50) [not null]
+  "useful_life_months" INTEGER [not null]
+}
+
+Table "fixed_assets" {
+  "id" INTEGER [pk]
+  "asset_category_id" INTEGER [not null]
+  "company_id" INTEGER [not null]
+  "code" VARCHAR(50) [not null]
+  "name" VARCHAR(150) [not null]
+  "acquisition_date" DATE [not null]
+  "acquisition_cost" DECIMAL(15,2) [not null]
+  "salvage_value" DECIMAL(15,2) [not null]
+  "status" VARCHAR(50) [not null]
+}
+
+Ref:"bank_statements"."id" < "bank_statement_lines"."bank_statement_id"
+
+Ref:"accounts"."id" < "asset_categories"."depreciation_account_id"
+
+Ref:"accounting_periods"."id" < "journal_entries"."accounting_period_id"
+
+Ref:"projects"."id" < "journal_lines"."project_id"
+
+Ref:"tax_rates"."id" < "invoice_lines"."tax_rate_id"
+
+Ref:"account_groups"."id" < "accounts"."account_group_id"
+
+Ref:"customers"."id" < "invoices"."customer_id"
+
+Ref:"accounting_periods"."id" < "bills"."accounting_period_id"
+
+Ref:"bank_accounts"."id" < "bank_statements"."bank_account_id"
+
+Ref:"vendors"."id" < "vendor_payments"."vendor_id"
+
+Ref:"companies"."id" < "account_groups"."company_id"
+
+Ref:"accounts"."id" < "asset_categories"."expense_account_id"
+
+Ref:"bank_statement_lines"."id" < "reconciliations"."bank_statement_line_id"
+
+Ref:"companies"."id" < "fiscal_years"."company_id"
+
+Ref:"account_types"."id" < "account_groups"."account_type_id"
+
+Ref:"customers"."id" < "customer_payments"."customer_id"
+
+Ref:"vendors"."id" < "bills"."vendor_id"
+
+Ref:"accounts"."id" < "bill_lines"."account_id"
+
+Ref:"asset_categories"."id" < "fixed_assets"."asset_category_id"
+
+Ref:"budgets"."id" < "budget_lines"."budget_id"
+
+Ref:"accounts"."id" < "invoice_lines"."account_id"
+
+Ref:"journals"."id" < "journal_entries"."journal_id"
+
+Ref:"companies"."id" < "tax_rates"."company_id"
+
+Ref:"journal_entries"."id" < "journal_lines"."journal_entry_id"
+
+Ref:"bills"."id" < "bill_lines"."bill_id"
+
+Ref:"accounts"."id" < "budget_lines"."account_id"
+
+Ref:"users"."id" < "journal_entries"."user_id"
+
+Ref:"users"."id" < "user_roles"."user_id"
+
+Ref:"companies"."id" < "accounts"."company_id"
+
+Ref:"companies"."id" < "vendors"."company_id"
+
+Ref:"accounting_periods"."id" < "invoices"."accounting_period_id"
+
+Ref:"accounting_periods"."id" < "customer_payments"."accounting_period_id"
+
+Ref:"fiscal_years"."id" < "accounting_periods"."fiscal_year_id"
+
+Ref:"account_groups"."id" < "account_groups"."parent_group_id"
+
+Ref:"tax_rates"."id" < "journal_lines"."tax_rate_id"
+
+Ref:"accounts"."id" < "bank_accounts"."account_id"
+
+Ref:"journal_lines"."id" < "reconciliations"."journal_line_id"
+
+Ref:"companies"."id" < "projects"."company_id"
+
+Ref:"companies"."id" < "bank_accounts"."company_id"
+
+Ref:"companies"."id" < "asset_categories"."company_id"
+
+Ref:"companies"."id" < "customers"."company_id"
+
+Ref:"companies"."id" < "fixed_assets"."company_id"
+
+Ref:"companies"."id" < "cost_centers"."company_id"
+
+Ref:"fixed_assets"."id" < "depreciations"."fixed_asset_id"
+
+Ref:"invoices"."id" < "invoice_lines"."invoice_id"
+
+Ref:"cost_centers"."id" < "journal_lines"."cost_center_id"
+
+Ref:"accounts"."id" < "asset_categories"."asset_account_id"
+
+Ref:"journal_entries"."id" < "depreciations"."journal_entry_id"
+
+Ref:"tax_rates"."id" < "bill_lines"."tax_rate_id"
+
+Ref:"accounting_periods"."id" < "vendor_payments"."accounting_period_id"
+
+Ref:"roles"."id" < "user_roles"."role_id"
+
+Ref:"fiscal_years"."id" < "budgets"."fiscal_year_id"
+
+Ref:"companies"."id" < "journals"."company_id"
+
+Ref:"accounts"."id" < "journal_lines"."account_id"
+
+Ref:"companies"."id" < "budgets"."company_id"

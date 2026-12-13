@@ -1,0 +1,341 @@
+// Database Sample | https://databasesample.com/database/real-estate-database
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "open_houses" {
+  "id" INTEGER [pk]
+  "listing_id" INTEGER [not null]
+  "start_time" TIMESTAMP [not null]
+  "end_time" TIMESTAMP [not null]
+  "host_agent_id" INTEGER [not null]
+}
+
+Table "valuations" {
+  "id" INTEGER [pk]
+  "property_id" INTEGER [not null]
+  "appraisal_date" DATE [not null]
+  "appraised_value" DECIMAL(12,2) [not null]
+  "appraiser_name" VARCHAR(150) [not null]
+}
+
+Table "taxes" {
+  "id" INTEGER [pk]
+  "property_id" INTEGER [not null]
+  "year" INTEGER [not null]
+  "amount" DECIMAL(12,2) [not null]
+  "assessment_value" DECIMAL(12,2) [not null]
+}
+
+Table "roles" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "commissions" {
+  "id" INTEGER [pk]
+  "transaction_id" INTEGER [not null]
+  "agent_id" INTEGER [not null]
+  "rate" DECIMAL(5,2) [not null]
+  "amount" DECIMAL(12,2) [not null]
+  "payout_date" DATE [not null]
+}
+
+Table "reviews" {
+  "id" INTEGER [pk]
+  "agent_id" INTEGER [not null]
+  "client_id" INTEGER [not null]
+  "rating" INTEGER [not null]
+  "comment" TEXT [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "property_schools" {
+  "property_id" INTEGER [not null]
+  "school_id" INTEGER [not null]
+  "distance_miles" DECIMAL(4,2) [not null]
+}
+
+Table "offers" {
+  "id" INTEGER [pk]
+  "listing_id" INTEGER [not null]
+  "buyer_id" INTEGER [not null]
+  "amount" DECIMAL(12,2) [not null]
+  "offer_date" DATE [not null]
+  "expiration_date" DATE [not null]
+  "status" VARCHAR(50) [not null]
+  "terms" TEXT [not null]
+}
+
+Table "saved_searches" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "min_price" DECIMAL(12,2) [not null]
+  "max_price" DECIMAL(12,2) [not null]
+  "min_bedrooms" INTEGER [not null]
+  "min_bathrooms" DECIMAL(3,1) [not null]
+  "search_query" VARCHAR(255) [not null]
+}
+
+Table "schools" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(150) [not null]
+  "level" VARCHAR(50) [not null]
+  "rating" DECIMAL(3,1) [not null]
+}
+
+Table "transactions" {
+  "id" INTEGER [pk]
+  "contract_id" INTEGER [not null]
+  "amount" DECIMAL(12,2) [not null]
+  "payment_date" DATE [not null]
+  "payment_method" VARCHAR(50) [not null]
+  "reference_number" VARCHAR(100) [not null]
+}
+
+Table "property_amenities" {
+  "property_id" INTEGER [not null]
+  "amenity_id" INTEGER [not null]
+}
+
+Table "neighborhoods" {
+  "id" INTEGER [pk]
+  "city_id" INTEGER [not null]
+  "name" VARCHAR(100) [not null]
+  "description" TEXT [not null]
+}
+
+Table "listings" {
+  "id" INTEGER [pk]
+  "property_id" INTEGER [not null]
+  "agent_id" INTEGER [not null]
+  "status_type_id" INTEGER [not null]
+  "price" DECIMAL(12,2) [not null]
+  "listing_date" DATE [not null]
+  "expiration_date" DATE [not null]
+  "description" TEXT [not null]
+}
+
+Table "agents" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "office_id" INTEGER [not null]
+  "license_number" VARCHAR(50) [not null]
+  "bio" TEXT [not null]
+  "experience_years" INTEGER [not null]
+}
+
+Table "saved_properties" {
+  "user_id" INTEGER [not null]
+  "property_id" INTEGER [not null]
+  "saved_at" TIMESTAMP [not null]
+}
+
+Table "cities" {
+  "id" INTEGER [pk]
+  "region_id" INTEGER [not null]
+  "name" VARCHAR(100) [not null]
+  "postal_code" VARCHAR(20) [not null]
+}
+
+Table "documents" {
+  "id" INTEGER [pk]
+  "contract_id" INTEGER [not null]
+  "name" VARCHAR(150) [not null]
+  "file_path" VARCHAR(512) [not null]
+  "uploaded_at" TIMESTAMP [not null]
+  "document_type" VARCHAR(50) [not null]
+}
+
+Table "leads" {
+  "id" INTEGER [pk]
+  "agent_id" INTEGER [not null]
+  "first_name" VARCHAR(100) [not null]
+  "last_name" VARCHAR(100) [not null]
+  "email" VARCHAR(255) [not null]
+  "phone" VARCHAR(20) [not null]
+  "source" VARCHAR(100) [not null]
+  "status" VARCHAR(50) [not null]
+}
+
+Table "amenities" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "category" VARCHAR(50) [not null]
+}
+
+Table "listing_statuses" {
+  "id" INTEGER [pk]
+  "listing_id" INTEGER [not null]
+  "status_type_id" INTEGER [not null]
+  "status_date" TIMESTAMP [not null]
+  "notes" TEXT [not null]
+}
+
+Table "listing_status_types" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "listing_photos" {
+  "id" INTEGER [pk]
+  "listing_id" INTEGER [not null]
+  "url" VARCHAR(512) [not null]
+  "caption" VARCHAR(255) [not null]
+  "display_order" INTEGER [not null]
+}
+
+Table "appointments" {
+  "id" INTEGER [pk]
+  "listing_id" INTEGER [not null]
+  "agent_id" INTEGER [not null]
+  "client_id" INTEGER [not null]
+  "scheduled_at" TIMESTAMP [not null]
+  "duration_minutes" INTEGER [not null]
+  "status" VARCHAR(50) [not null]
+  "feedback" TEXT [not null]
+}
+
+Table "lead_interactions" {
+  "id" INTEGER [pk]
+  "lead_id" INTEGER [not null]
+  "interaction_date" TIMESTAMP [not null]
+  "type" VARCHAR(50) [not null]
+  "notes" TEXT [not null]
+}
+
+Table "users" {
+  "id" INTEGER [pk]
+  "email" VARCHAR(255) [not null]
+  "password_hash" VARCHAR(255) [not null]
+  "first_name" VARCHAR(100) [not null]
+  "last_name" VARCHAR(100) [not null]
+  "phone" VARCHAR(20) [not null]
+}
+
+Table "regions" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "code" VARCHAR(10) [not null]
+}
+
+Table "offices" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(150) [not null]
+  "address" VARCHAR(255) [not null]
+  "phone" VARCHAR(20) [not null]
+  "email" VARCHAR(255) [not null]
+}
+
+Table "properties" {
+  "id" INTEGER [pk]
+  "neighborhood_id" INTEGER [not null]
+  "type_id" INTEGER [not null]
+  "address" VARCHAR(255) [not null]
+  "latitude" DECIMAL(9,6) [not null]
+  "longitude" DECIMAL(9,6) [not null]
+  "bedrooms" INTEGER [not null]
+  "bathrooms" DECIMAL(3,1) [not null]
+  "square_feet" INTEGER [not null]
+  "lot_size" DECIMAL(10,2) [not null]
+  "year_built" INTEGER [not null]
+  "stories" INTEGER [not null]
+}
+
+Table "contracts" {
+  "id" INTEGER [pk]
+  "offer_id" INTEGER [not null]
+  "signed_date" DATE [not null]
+  "closing_date" DATE [not null]
+  "escrow_company" VARCHAR(150) [not null]
+  "terms" TEXT [not null]
+}
+
+Table "property_types" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "user_roles" {
+  "user_id" INTEGER [not null]
+  "role_id" INTEGER [not null]
+}
+
+Ref:"listings"."id" < "listing_statuses"."listing_id"
+
+Ref:"agents"."id" < "leads"."agent_id"
+
+Ref:"properties"."id" < "valuations"."property_id"
+
+Ref:"users"."id" < "saved_properties"."user_id"
+
+Ref:"listings"."id" < "offers"."listing_id"
+
+Ref:"agents"."id" < "open_houses"."host_agent_id"
+
+Ref:"users"."id" < "reviews"."client_id"
+
+Ref:"properties"."id" < "saved_properties"."property_id"
+
+Ref:"agents"."id" < "listings"."agent_id"
+
+Ref:"listing_status_types"."id" < "listings"."status_type_id"
+
+Ref:"agents"."id" < "commissions"."agent_id"
+
+Ref:"users"."id" < "offers"."buyer_id"
+
+Ref:"offers"."id" < "contracts"."offer_id"
+
+Ref:"listings"."id" < "open_houses"."listing_id"
+
+Ref:"listings"."id" < "listing_photos"."listing_id"
+
+Ref:"properties"."id" < "listings"."property_id"
+
+Ref:"amenities"."id" < "property_amenities"."amenity_id"
+
+Ref:"regions"."id" < "cities"."region_id"
+
+Ref:"roles"."id" < "user_roles"."role_id"
+
+Ref:"users"."id" < "user_roles"."user_id"
+
+Ref:"offices"."id" < "agents"."office_id"
+
+Ref:"properties"."id" < "taxes"."property_id"
+
+Ref:"users"."id" < "agents"."user_id"
+
+Ref:"properties"."id" < "property_schools"."property_id"
+
+Ref:"agents"."id" < "appointments"."agent_id"
+
+Ref:"neighborhoods"."id" < "properties"."neighborhood_id"
+
+Ref:"leads"."id" < "lead_interactions"."lead_id"
+
+Ref:"listings"."id" < "appointments"."listing_id"
+
+Ref:"users"."id" < "appointments"."client_id"
+
+Ref:"properties"."id" < "property_amenities"."property_id"
+
+Ref:"listing_status_types"."id" < "listing_statuses"."status_type_id"
+
+Ref:"transactions"."id" < "commissions"."transaction_id"
+
+Ref:"cities"."id" < "neighborhoods"."city_id"
+
+Ref:"property_types"."id" < "properties"."type_id"
+
+Ref:"schools"."id" < "property_schools"."school_id"
+
+Ref:"users"."id" < "saved_searches"."user_id"
+
+Ref:"agents"."id" < "reviews"."agent_id"
+
+Ref:"contracts"."id" < "documents"."contract_id"
+
+Ref:"contracts"."id" < "transactions"."contract_id"

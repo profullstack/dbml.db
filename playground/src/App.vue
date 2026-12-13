@@ -311,6 +311,7 @@ const KIND_SWATCH: Record<string, string> = {
   sql: 'var(--pf-color-primary)',
   document: 'color-mix(in oklab, var(--pf-color-accent) 75%, #fff)',
   vector: 'color-mix(in oklab, var(--pf-color-info) 40%, #fff)',
+  gis: 'var(--pf-color-success)',
 };
 
 const parser = useParserStore();

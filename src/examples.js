@@ -83,8 +83,52 @@ Metadata Table chunks {
 }
 `;
 
+export const GIS_EXAMPLE = `// PostGIS transit network. Run CREATE EXTENSION IF NOT EXISTS postgis before applying SQL.
+Project transit {
+  database_type: 'PostgreSQL'
+}
+
+Table routes {
+  id bigint [pk, increment]
+  name text [not null]
+  path geometry [not null, note: 'WGS 84 LineString (EPSG:4326)']
+
+  checks {
+    \`ST_SRID(path) = 4326 AND GeometryType(path) = 'LINESTRING'\` [name: 'route_path_wgs84']
+  }
+  indexes {
+    path [type: gist]
+  }
+}
+
+Table stops {
+  id bigint [pk, increment]
+  name text [not null]
+  location geometry [not null, note: 'WGS 84 Point (EPSG:4326)']
+
+  checks {
+    \`ST_SRID(location) = 4326 AND GeometryType(location) = 'POINT'\` [name: 'stop_location_wgs84']
+  }
+  indexes {
+    location [type: gist]
+  }
+}
+
+Table route_stops {
+  route_id bigint [not null, ref: > routes.id]
+  stop_id bigint [not null, ref: > stops.id]
+  stop_sequence int [not null]
+
+  indexes {
+    (route_id, stop_sequence) [pk]
+    stop_id
+  }
+}
+`;
+
 export const EXAMPLES = {
   sql: { label: 'SQL (PostgreSQL)', filename: 'sql.dbml', dbml: SAMPLE },
   document: { label: 'Document (MongoDB)', filename: 'documents.dbml', dbml: DOCUMENT_EXAMPLE },
   vector: { label: 'Vector (pgvector, Qdrant, Pinecone)', filename: 'vectors.dbml', dbml: VECTOR_EXAMPLE },
+  gis: { label: 'GIS (PostGIS)', filename: 'transit-gis.dbml', dbml: GIS_EXAMPLE },
 };

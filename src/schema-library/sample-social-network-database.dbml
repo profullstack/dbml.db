@@ -1,0 +1,366 @@
+// Database Sample | https://databasesample.com/database/social-network-database
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "work_experiences" {
+  "id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "company" VARCHAR(100) [not null]
+  "job_title" VARCHAR(100) [not null]
+  "start_date" DATE [not null]
+  "end_date" DATE [not null]
+  "description" TEXT [not null]
+}
+
+Table "notifications" {
+  "id" VARCHAR(50) [not null]
+  "recipient_id" VARCHAR(50) [not null]
+  "sender_id" VARCHAR(50) [not null]
+  "type" VARCHAR(50) [not null]
+  "target_id" VARCHAR(50) [not null]
+  "is_read" INT [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "events" {
+  "id" VARCHAR(50) [pk, not null]
+  "creator_id" VARCHAR(50) [not null]
+  "title" VARCHAR(100) [not null]
+  "description" TEXT [not null]
+  "location" VARCHAR(255) [not null]
+  "starts_at" TIMESTAMP [not null]
+  "ends_at" TIMESTAMP [not null]
+}
+
+Table "user_devices" {
+  "id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "token" VARCHAR(255) [not null]
+  "device_type" VARCHAR(20) [not null]
+  "os_version" VARCHAR(20) [not null]
+  "last_active_at" TIMESTAMP [not null]
+}
+
+Table "comments" {
+  "id" VARCHAR(50) [pk, not null]
+  "post_id" VARCHAR(50) [not null]
+  "author_id" VARCHAR(50) [not null]
+  "content" TEXT [not null]
+  "parent_id" VARCHAR(50)
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "users" {
+  "id" VARCHAR(50) [pk, not null]
+  "username" VARCHAR(50) [not null]
+  "email" VARCHAR(100) [not null]
+  "password_hash" VARCHAR(255) [not null]
+  "birth_date" DATE [not null]
+  "registered_at" TIMESTAMP [not null]
+}
+
+Table "search_histories" {
+  "id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "query_text" VARCHAR(255) [not null]
+  "searched_at" TIMESTAMP [not null]
+}
+
+Table "messages" {
+  "id" VARCHAR(50) [pk, not null]
+  "conversation_id" VARCHAR(50) [not null]
+  "sender_id" VARCHAR(50) [not null]
+  "body" TEXT [not null]
+  "sent_at" TIMESTAMP [not null]
+}
+
+Table "post_attachments" {
+  "id" VARCHAR(50) [not null]
+  "post_id" VARCHAR(50) [not null]
+  "attachment_type" VARCHAR(20) [not null]
+  "attachment_id" VARCHAR(50) [not null]
+}
+
+Table "videos" {
+  "id" VARCHAR(50) [not null]
+  "owner_id" VARCHAR(50) [not null]
+  "url" VARCHAR(255) [not null]
+  "thumbnail_url" VARCHAR(255) [not null]
+  "duration_seconds" INT [not null]
+  "title" VARCHAR(100) [not null]
+  "uploaded_at" TIMESTAMP [not null]
+}
+
+Table "advertisements" {
+  "id" VARCHAR(50) [pk, not null]
+  "advertiser_id" VARCHAR(50) [not null]
+  "title" VARCHAR(100) [not null]
+  "content" TEXT [not null]
+  "target_demographic" VARCHAR(255) [not null]
+  "budget_usd" DECIMAL(10,2) [not null]
+  "starts_at" TIMESTAMP [not null]
+  "ends_at" TIMESTAMP [not null]
+}
+
+Table "stories" {
+  "id" VARCHAR(50) [pk, not null]
+  "user_id" VARCHAR(50) [not null]
+  "media_url" VARCHAR(255) [not null]
+  "expires_at" TIMESTAMP [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "post_reactions" {
+  "id" VARCHAR(50) [not null]
+  "post_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "type" VARCHAR(20) [not null]
+  "reacted_at" TIMESTAMP [not null]
+}
+
+Table "ad_clicks" {
+  "id" VARCHAR(50) [not null]
+  "advertisement_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "clicked_at" TIMESTAMP [not null]
+}
+
+Table "event_attendees" {
+  "id" VARCHAR(50) [not null]
+  "event_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "status" VARCHAR(20) [not null]
+  "responded_at" TIMESTAMP [not null]
+}
+
+Table "skills" {
+  "id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "name" VARCHAR(100) [not null]
+  "proficiency_level" VARCHAR(20) [not null]
+}
+
+Table "conversation_members" {
+  "id" VARCHAR(50) [not null]
+  "conversation_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "joined_at" TIMESTAMP [not null]
+  "role" VARCHAR(20) [not null]
+}
+
+Table "comment_reactions" {
+  "id" VARCHAR(50) [not null]
+  "comment_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "type" VARCHAR(20) [not null]
+  "reacted_at" TIMESTAMP [not null]
+}
+
+Table "page_followers" {
+  "id" VARCHAR(50) [not null]
+  "page_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "followed_at" TIMESTAMP [not null]
+}
+
+Table "profiles" {
+  "id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "first_name" VARCHAR(50) [not null]
+  "last_name" VARCHAR(50) [not null]
+  "bio" TEXT [not null]
+  "gender" VARCHAR(20) [not null]
+  "website" VARCHAR(255) [not null]
+  "avatar_url" VARCHAR(255) [not null]
+  "cover_url" VARCHAR(255) [not null]
+}
+
+Table "group_memberships" {
+  "id" VARCHAR(50) [not null]
+  "group_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "role" VARCHAR(20) [not null]
+  "joined_at" TIMESTAMP [not null]
+}
+
+Table "user_settings" {
+  "id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "profile_visibility" VARCHAR(20) [not null]
+  "allow_direct_messages" INT [not null]
+  "enable_push_notifications" INT [not null]
+  "language_code" VARCHAR(10) [not null]
+}
+
+Table "photos" {
+  "id" VARCHAR(50) [not null]
+  "owner_id" VARCHAR(50) [not null]
+  "url" VARCHAR(255) [not null]
+  "caption" VARCHAR(255) [not null]
+  "width" INT [not null]
+  "height" INT [not null]
+  "uploaded_at" TIMESTAMP [not null]
+}
+
+Table "conversations" {
+  "id" VARCHAR(50) [pk, not null]
+  "title" VARCHAR(100) [not null]
+  "created_at" TIMESTAMP [not null]
+  "is_group_chat" INT [not null]
+}
+
+Table "message_receipts" {
+  "id" VARCHAR(50) [not null]
+  "message_id" VARCHAR(50) [not null]
+  "user_id" VARCHAR(50) [not null]
+  "read_at" TIMESTAMP [not null]
+}
+
+Table "relationships" {
+  "id" VARCHAR(50) [not null]
+  "sender_id" VARCHAR(50) [not null]
+  "receiver_id" VARCHAR(50) [not null]
+  "status" VARCHAR(20) [not null]
+  "requested_at" TIMESTAMP [not null]
+}
+
+Table "group_posts" {
+  "id" VARCHAR(50) [not null]
+  "group_id" VARCHAR(50) [not null]
+  "post_id" VARCHAR(50) [not null]
+  "pinned_at" TIMESTAMP [not null]
+}
+
+Table "pages" {
+  "id" VARCHAR(50) [pk, not null]
+  "owner_id" VARCHAR(50) [not null]
+  "name" VARCHAR(100) [not null]
+  "category" VARCHAR(50) [not null]
+  "description" TEXT [not null]
+  "website" VARCHAR(255) [not null]
+  "is_verified" INT [not null]
+}
+
+Table "groups" {
+  "id" VARCHAR(50) [pk, not null]
+  "creator_id" VARCHAR(50) [not null]
+  "name" VARCHAR(100) [not null]
+  "description" TEXT [not null]
+  "privacy_setting" VARCHAR(20) [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "story_views" {
+  "id" VARCHAR(50) [not null]
+  "story_id" VARCHAR(50) [not null]
+  "viewer_id" VARCHAR(50) [not null]
+  "viewed_at" TIMESTAMP [not null]
+}
+
+Table "blocked_users" {
+  "id" VARCHAR(50) [not null]
+  "blocker_id" VARCHAR(50) [not null]
+  "blocked_id" VARCHAR(50) [not null]
+  "blocked_at" TIMESTAMP [not null]
+  "reason" VARCHAR(255) [not null]
+}
+
+Table "posts" {
+  "id" VARCHAR(50) [pk, not null]
+  "author_id" VARCHAR(50) [not null]
+  "content" TEXT [not null]
+  "visibility" VARCHAR(20) [not null]
+  "created_at" TIMESTAMP [not null]
+  "updated_at" TIMESTAMP [not null]
+}
+
+Ref:"messages"."id" < "message_receipts"."message_id"
+
+Ref:"users"."id" < "group_memberships"."user_id"
+
+Ref:"users"."id" < "comment_reactions"."user_id"
+
+Ref:"users"."id" < "photos"."owner_id"
+
+Ref:"users"."id" < "groups"."creator_id"
+
+Ref:"posts"."id" < "post_reactions"."post_id"
+
+Ref:"events"."id" < "event_attendees"."event_id"
+
+Ref:"users"."id" < "event_attendees"."user_id"
+
+Ref:"posts"."id" < "comments"."post_id"
+
+Ref:"stories"."id" < "story_views"."story_id"
+
+Ref:"users"."id" < "profiles"."user_id"
+
+Ref:"users"."id" < "videos"."owner_id"
+
+Ref:"users"."id" < "messages"."sender_id"
+
+Ref:"groups"."id" < "group_posts"."group_id"
+
+Ref:"comments"."id" < "comments"."parent_id"
+
+Ref:"users"."id" < "notifications"."recipient_id"
+
+Ref:"users"."id" < "post_reactions"."user_id"
+
+Ref:"users"."id" < "advertisements"."advertiser_id"
+
+Ref:"users"."id" < "ad_clicks"."user_id"
+
+Ref:"users"."id" < "work_experiences"."user_id"
+
+Ref:"users"."id" < "relationships"."receiver_id"
+
+Ref:"users"."id" < "page_followers"."user_id"
+
+Ref:"users"."id" < "search_histories"."user_id"
+
+Ref:"users"."id" < "user_devices"."user_id"
+
+Ref:"comments"."id" < "comment_reactions"."comment_id"
+
+Ref:"users"."id" < "events"."creator_id"
+
+Ref:"conversations"."id" < "messages"."conversation_id"
+
+Ref:"advertisements"."id" < "ad_clicks"."advertisement_id"
+
+Ref:"users"."id" < "skills"."user_id"
+
+Ref:"users"."id" < "posts"."author_id"
+
+Ref:"users"."id" < "user_settings"."user_id"
+
+Ref:"users"."id" < "blocked_users"."blocked_id"
+
+Ref:"posts"."id" < "post_attachments"."post_id"
+
+Ref:"conversations"."id" < "conversation_members"."conversation_id"
+
+Ref:"users"."id" < "pages"."owner_id"
+
+Ref:"users"."id" < "comments"."author_id"
+
+Ref:"users"."id" < "message_receipts"."user_id"
+
+Ref:"groups"."id" < "group_memberships"."group_id"
+
+Ref:"users"."id" < "blocked_users"."blocker_id"
+
+Ref:"users"."id" < "conversation_members"."user_id"
+
+Ref:"users"."id" < "relationships"."sender_id"
+
+Ref:"pages"."id" < "page_followers"."page_id"
+
+Ref:"users"."id" < "stories"."user_id"
+
+Ref:"users"."id" < "story_views"."viewer_id"
+
+Ref:"posts"."id" < "group_posts"."post_id"
+
+Ref:"users"."id" < "notifications"."sender_id"

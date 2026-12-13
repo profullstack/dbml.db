@@ -1,0 +1,32 @@
+// PostGIS delivery coverage. Run CREATE EXTENSION IF NOT EXISTS postgis before applying SQL.
+Project delivery_coverage {
+  database_type: 'PostgreSQL'
+}
+
+Table hubs {
+  id bigint [pk, increment]
+  name text [not null]
+  location geography [not null, note: 'WGS 84 Point for distance queries in meters']
+
+  checks {
+    `ST_SRID(location::geometry) = 4326 AND GeometryType(location::geometry) = 'POINT'` [name: 'hub_location_wgs84']
+  }
+  indexes {
+    location [type: gist]
+  }
+}
+
+Table service_areas {
+  id bigint [pk, increment]
+  hub_id bigint [not null, ref: > hubs.id]
+  name text [not null]
+  boundary geometry [not null, note: 'WGS 84 MultiPolygon for point-in-area queries']
+
+  checks {
+    `ST_SRID(boundary) = 4326 AND GeometryType(boundary) = 'MULTIPOLYGON'` [name: 'service_area_boundary_wgs84']
+  }
+  indexes {
+    boundary [type: gist]
+    hub_id
+  }
+}

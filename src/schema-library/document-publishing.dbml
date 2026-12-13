@@ -1,0 +1,52 @@
+Project publishing {
+  database_type: 'MongoDB'
+}
+
+Table authors {
+  _id objectId [pk]
+  handle string [not null, unique]
+  display_name string [not null]
+}
+
+Table articles {
+  _id objectId [pk]
+  author_id objectId [not null, ref: > authors._id]
+  slug string [not null, unique]
+  title string [not null]
+  status string [not null]
+  tags "string[]"
+  blocks "object[]" [not null]
+  "blocks[].kind" string [not null]
+  "blocks[].text" string
+  "blocks[].image_url" string
+  published_at date
+
+  indexes {
+    (author_id, published_at)
+    (status, published_at)
+  }
+}
+
+Table comments {
+  _id objectId [pk]
+  article_id objectId [not null, ref: > articles._id]
+  author_id objectId [not null, ref: > authors._id]
+  body string [not null]
+  posted_at date [not null]
+
+  indexes {
+    (article_id, posted_at)
+  }
+}
+
+Metadata Table authors {
+  kind: 'collection'
+}
+
+Metadata Table articles {
+  kind: 'collection'
+}
+
+Metadata Table comments {
+  kind: 'collection'
+}

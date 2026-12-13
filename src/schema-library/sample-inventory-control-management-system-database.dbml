@@ -1,0 +1,353 @@
+// Database Sample | https://databasesample.com/database/inventory-control-management-system-database
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "zones" {
+  "id" INTEGER [pk]
+  "warehouse_id" INTEGER [not null]
+  "name" VARCHAR(50) [not null]
+  "code" VARCHAR(10) [not null]
+}
+
+Table "barcodes" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "code" VARCHAR(50) [unique, not null]
+  "barcode_type" VARCHAR(20) [not null]
+}
+
+Table "purchase_order_items" {
+  "id" INTEGER [pk]
+  "purchase_order_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+  "unit_price" DECIMAL(10,2) [not null]
+}
+
+Table "inventory_transactions" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "shelf_id" INTEGER [not null]
+  "transaction_type_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+  "transaction_date" TIMESTAMP [not null]
+  "reference_id" INTEGER [not null]
+  "employee_id" INTEGER [not null]
+}
+
+Table "purchase_orders" {
+  "id" INTEGER [pk]
+  "supplier_id" INTEGER [not null]
+  "employee_id" INTEGER [not null]
+  "order_date" DATE [not null]
+  "expected_delivery_date" DATE [not null]
+  "status" VARCHAR(20) [not null]
+}
+
+Table "warehouses" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "address" VARCHAR(255) [not null]
+  "city" VARCHAR(100) [not null]
+  "state" VARCHAR(100) [not null]
+  "postal_code" VARCHAR(20) [not null]
+  "manager_id" INTEGER [not null]
+}
+
+Table "stock_adjustments" {
+  "id" INTEGER [pk]
+  "warehouse_id" INTEGER [not null]
+  "employee_id" INTEGER [not null]
+  "adjustment_date" DATE [not null]
+  "reason" VARCHAR(255) [not null]
+}
+
+Table "employees" {
+  "id" INTEGER [pk]
+  "first_name" VARCHAR(50) [not null]
+  "last_name" VARCHAR(50) [not null]
+  "email" VARCHAR(100) [not null]
+  "phone" VARCHAR(20) [not null]
+  "department_id" INTEGER [not null]
+  "role_id" INTEGER [not null]
+}
+
+Table "product_attributes" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+}
+
+Table "products" {
+  "id" INTEGER [pk]
+  "sku" VARCHAR(50) [unique, not null]
+  "name" VARCHAR(150) [not null]
+  "description" TEXT [not null]
+  "category_id" INTEGER [not null]
+  "uom_id" INTEGER [not null]
+  "manufacturer_id" INTEGER [not null]
+  "reorder_level" INTEGER [not null]
+  "reorder_quantity" INTEGER [not null]
+}
+
+Table "categories" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "returns" {
+  "id" INTEGER [pk]
+  "sales_order_id" INTEGER [not null]
+  "return_date" DATE [not null]
+  "reason" VARCHAR(255) [not null]
+  "status" VARCHAR(50) [not null]
+}
+
+Table "quality_inspections" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "employee_id" INTEGER [not null]
+  "inspection_date" DATE [not null]
+  "result" VARCHAR(50) [not null]
+  "notes" TEXT [not null]
+}
+
+Table "transaction_types" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "direction" VARCHAR(10) [not null]
+}
+
+Table "sales_order_items" {
+  "id" INTEGER [pk]
+  "sales_order_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+  "unit_price" DECIMAL(10,2) [not null]
+  "discount" DECIMAL(5,2) [not null]
+}
+
+Table "shipments" {
+  "id" INTEGER [pk]
+  "sales_order_id" INTEGER [not null]
+  "carrier_id" INTEGER [not null]
+  "shipment_date" DATE [not null]
+  "tracking_number" VARCHAR(100) [not null]
+  "estimated_delivery" DATE [not null]
+}
+
+Table "manufacturers" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(150) [not null]
+  "contact_person" VARCHAR(100) [not null]
+  "phone" VARCHAR(20) [not null]
+  "email" VARCHAR(100) [not null]
+}
+
+Table "companies" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(150) [not null]
+  "tax_identifier" VARCHAR(50) [not null]
+  "phone" VARCHAR(20) [not null]
+  "email" VARCHAR(100) [not null]
+}
+
+Table "product_attribute_values" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "attribute_id" INTEGER [not null]
+  "value" VARCHAR(100) [not null]
+}
+
+Table "departments" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "code" VARCHAR(10) [not null]
+}
+
+Table "sales_orders" {
+  "id" INTEGER [pk]
+  "customer_id" INTEGER [not null]
+  "employee_id" INTEGER [not null]
+  "order_date" DATE [not null]
+  "status" VARCHAR(20) [not null]
+}
+
+Table "return_items" {
+  "id" INTEGER [pk]
+  "return_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+  "condition" VARCHAR(50) [not null]
+}
+
+Table "unit_of_measures" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "abbreviation" VARCHAR(10) [not null]
+}
+
+Table "roles" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "supplier_products" {
+  "id" INTEGER [pk]
+  "supplier_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "supplier_sku" VARCHAR(50) [not null]
+  "lead_time_days" INTEGER [not null]
+  "unit_cost" DECIMAL(10,2) [not null]
+}
+
+Table "shipment_items" {
+  "id" INTEGER [pk]
+  "shipment_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+}
+
+Table "customers" {
+  "id" INTEGER [pk]
+  "first_name" VARCHAR(50) [not null]
+  "last_name" VARCHAR(50) [not null]
+  "email" VARCHAR(100) [unique, not null]
+  "phone" VARCHAR(20) [not null]
+  "address" VARCHAR(255) [not null]
+}
+
+Table "suppliers" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(150) [not null]
+  "contact_name" VARCHAR(100) [not null]
+  "email" VARCHAR(100) [not null]
+  "phone" VARCHAR(20) [not null]
+  "address" VARCHAR(255) [not null]
+}
+
+Table "inventories" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "shelf_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+  "batch_number" VARCHAR(50) [not null]
+  "expiry_date" DATE [not null]
+}
+
+Table "stock_adjustment_items" {
+  "id" INTEGER [pk]
+  "stock_adjustment_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "shelf_id" INTEGER [not null]
+  "quantity_before" INTEGER [not null]
+  "quantity_after" INTEGER [not null]
+}
+
+Table "product_prices" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "price_type" VARCHAR(20) [not null]
+  "price" DECIMAL(10,2) [not null]
+  "start_date" DATE [not null]
+  "end_date" DATE [not null]
+}
+
+Table "shelves" {
+  "id" INTEGER [pk]
+  "zone_id" INTEGER [not null]
+  "code" VARCHAR(20) [not null]
+  "capacity_weight" DECIMAL(10,2) [not null]
+}
+
+Table "carriers" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "contact_person" VARCHAR(100) [not null]
+  "phone" VARCHAR(20) [not null]
+  "tracking_url_template" VARCHAR(255) [not null]
+}
+
+Ref:"categories"."id" < "products"."category_id"
+
+Ref:"manufacturers"."id" < "products"."manufacturer_id"
+
+Ref:"products"."id" < "barcodes"."product_id"
+
+Ref:"roles"."id" < "employees"."role_id"
+
+Ref:"shelves"."id" < "inventory_transactions"."shelf_id"
+
+Ref:"carriers"."id" < "shipments"."carrier_id"
+
+Ref:"sales_orders"."id" < "returns"."sales_order_id"
+
+Ref:"products"."id" < "stock_adjustment_items"."product_id"
+
+Ref:"employees"."id" < "warehouses"."manager_id"
+
+Ref:"returns"."id" < "return_items"."return_id"
+
+Ref:"products"."id" < "quality_inspections"."product_id"
+
+Ref:"employees"."id" < "quality_inspections"."employee_id"
+
+Ref:"products"."id" < "product_attribute_values"."product_id"
+
+Ref:"purchase_orders"."id" < "purchase_order_items"."purchase_order_id"
+
+Ref:"stock_adjustments"."id" < "stock_adjustment_items"."stock_adjustment_id"
+
+Ref:"products"."id" < "inventories"."product_id"
+
+Ref:"products"."id" < "product_prices"."product_id"
+
+Ref:"products"."id" < "return_items"."product_id"
+
+Ref:"departments"."id" < "employees"."department_id"
+
+Ref:"products"."id" < "shipment_items"."product_id"
+
+Ref:"sales_orders"."id" < "shipments"."sales_order_id"
+
+Ref:"shelves"."id" < "inventories"."shelf_id"
+
+Ref:"employees"."id" < "sales_orders"."employee_id"
+
+Ref:"products"."id" < "inventory_transactions"."product_id"
+
+Ref:"sales_orders"."id" < "sales_order_items"."sales_order_id"
+
+Ref:"warehouses"."id" < "zones"."warehouse_id"
+
+Ref:"customers"."id" < "sales_orders"."customer_id"
+
+Ref:"suppliers"."id" < "purchase_orders"."supplier_id"
+
+Ref:"unit_of_measures"."id" < "products"."uom_id"
+
+Ref:"employees"."id" < "inventory_transactions"."employee_id"
+
+Ref:"shipments"."id" < "shipment_items"."shipment_id"
+
+Ref:"warehouses"."id" < "stock_adjustments"."warehouse_id"
+
+Ref:"zones"."id" < "shelves"."zone_id"
+
+Ref:"employees"."id" < "purchase_orders"."employee_id"
+
+Ref:"products"."id" < "purchase_order_items"."product_id"
+
+Ref:"employees"."id" < "stock_adjustments"."employee_id"
+
+Ref:"transaction_types"."id" < "inventory_transactions"."transaction_type_id"
+
+Ref:"suppliers"."id" < "supplier_products"."supplier_id"
+
+Ref:"products"."id" < "supplier_products"."product_id"
+
+Ref:"product_attributes"."id" < "product_attribute_values"."attribute_id"
+
+Ref:"products"."id" < "sales_order_items"."product_id"
+
+Ref:"shelves"."id" < "stock_adjustment_items"."shelf_id"

@@ -23,7 +23,8 @@
             v-model="query"
             autofocus
             type="search"
-            placeholder="E-commerce, orders, PostgreSQL…"
+            maxlength="160"
+            placeholder="E-commerce, MongoDB, PostGIS…"
             class="mt-1 block w-full rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm font-normal"
           >
         </label>
@@ -31,14 +32,14 @@
           <label for="schema-library-topic" class="font-semibold">Topic</label>
           <select id="schema-library-topic" v-model="topic" class="mt-1 block w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm">
             <option value="">All topics</option>
-            <option v-for="value in topics" :key="value">{{ value }}</option>
+            <option v-for="value in results?.topics" :key="value">{{ value }}</option>
           </select>
         </div>
         <div class="text-xs">
           <label for="schema-library-engine" class="font-semibold">Database</label>
           <select id="schema-library-engine" v-model="engine" class="mt-1 block w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm">
             <option value="">All databases</option>
-            <option v-for="value in engines" :key="value">{{ value }}</option>
+            <option v-for="value in results?.engines" :key="value">{{ value }}</option>
           </select>
         </div>
       </div>
@@ -46,24 +47,25 @@
       <div class="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(14rem,0.85fr)_minmax(0,1.5fr)]">
         <section
           aria-label="Schema search results"
-          class="min-h-0 overflow-auto px-3 pb-3 md:border-r md:border-gray-200"
-          :class="{ 'hidden md:block': selected }"
+          class="min-h-0 min-w-0 flex-col md:border-r md:border-gray-200"
+          :class="selected ? 'hidden md:flex' : 'flex'"
         >
-          <p v-if="loading" role="status" class="p-2 text-sm text-gray-600">Loading schemas…</p>
-          <div v-else-if="loadError" class="p-2 text-sm">
+          <p v-if="loading" role="status" class="p-3 text-sm text-gray-600">Loading schemas…</p>
+          <div v-else-if="loadError" class="p-3 text-sm">
             <p role="alert" class="text-red-700">{{ loadError }}</p>
-            <button type="button" class="mt-2 cursor-pointer text-blue-700 underline" @click="load">Retry</button>
+            <button type="button" class="mt-2 cursor-pointer text-blue-700 underline" @click="load(requestedPage)">Retry</button>
           </div>
-          <template v-else>
+          <div v-else-if="results" class="min-h-0 flex-1 overflow-auto px-3 pb-3">
             <p aria-live="polite" class="px-2 py-2 text-xs text-gray-600">
-              {{ filtered.length }} {{ filtered.length === 1 ? 'schema' : 'schemas' }}
+              {{ results.total.toLocaleString() }} {{ results.total === 1 ? 'schema' : 'schemas' }}
+              <template v-if="results.total !== results.catalogSize"> of {{ results.catalogSize.toLocaleString() }}</template>
             </p>
-            <div v-if="!filtered.length" class="px-2 text-sm">
+            <div v-if="!results.schemas.length" class="px-2 text-sm">
               <p class="text-gray-600">No schemas match those filters.</p>
               <button type="button" class="mt-2 cursor-pointer text-blue-700 underline" @click="clearFilters">Clear filters</button>
             </div>
             <ul v-else class="space-y-2">
-              <li v-for="schema in filtered" :key="schema.id">
+              <li v-for="schema in results.schemas" :key="schema.id">
                 <button
                   type="button"
                   class="squircle block w-full cursor-pointer rounded-lg border px-3 py-2 text-left"
@@ -71,13 +73,20 @@
                   :class="selectedId === schema.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50'"
                   @click="choose(schema.id)"
                 >
-                  <span class="block text-sm font-semibold">{{ schema.name }}</span>
+                  <span class="block break-words text-sm font-semibold">{{ schema.name }}</span>
                   <span class="mt-0.5 block text-xs text-gray-600">{{ schema.engine }} · {{ schema.topic }} · {{ schema.tableCount }} tables</span>
                   <span class="mt-1 block text-xs leading-relaxed text-gray-700">{{ schema.description }}</span>
                 </button>
               </li>
             </ul>
-          </template>
+          </div>
+          <nav v-if="!loadError && results && pageCount > 1" aria-label="Schema pages" class="mt-auto flex shrink-0 items-center justify-between gap-1 border-t border-gray-200 px-3 py-2 text-xs">
+            <button type="button" class="cursor-pointer rounded border border-gray-300 px-2 py-1 hover:bg-gray-100 disabled:opacity-50"
+              :disabled="loading || results.page === 1" @click="load(results.page - 1)">Previous</button>
+            <span>Page {{ results.page }} of {{ pageCount }}</span>
+            <button type="button" class="cursor-pointer rounded border border-gray-300 px-2 py-1 hover:bg-gray-100 disabled:opacity-50"
+              :disabled="loading || results.page === pageCount" @click="load(results.page + 1)">Next</button>
+          </nav>
         </section>
 
         <section
@@ -163,7 +172,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { PhBooks, PhX } from '@phosphor-icons/vue';
 import '@profullstack/modern-css';
-import { getLibrarySchema, getSchemaLibrary, type LibrarySchema, type LibrarySchemaDetail } from '@/services/dbmldb';
+import { getLibrarySchema, getSchemaLibrary, type LibraryResults, type LibrarySchemaDetail } from '@/services/dbmldb';
 
 const emit = defineEmits<{
   close: [];
@@ -171,7 +180,7 @@ const emit = defineEmits<{
 }>();
 
 const modal = ref<HTMLDialogElement>();
-const schemas = shallowRef<LibrarySchema[]>([]);
+const results = shallowRef<LibraryResults>();
 const query = ref('');
 const topic = ref('');
 const engine = ref('');
@@ -186,46 +195,37 @@ const modes = ['Diagram', 'Tables', 'DBML'] as const;
 const previewMode = ref<typeof modes[number]>('Diagram');
 const fit = ref(true);
 
-function words (text: string) {
-  return text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
-const topics = computed(() => [...new Set(schemas.value.map((schema) => schema.topic))].sort());
-const engines = computed(() => [...new Set(schemas.value.map((schema) => schema.engine))].sort());
-const filtered = computed(() => {
-  const terms = words(query.value).split(' ').filter(Boolean);
-  return schemas.value.filter((schema) => {
-    if (topic.value && schema.topic !== topic.value) return false;
-    if (engine.value && schema.engine !== engine.value) return false;
-    const searchable = words([
-      schema.name, schema.description, schema.topic, schema.engine, schema.source?.name,
-      ...schema.tags, ...schema.tableNames,
-    ].join(' '));
-    return terms.every((term) => searchable.includes(term));
-  });
-});
-const selected = computed(() => filtered.value.find((schema) => schema.id === selectedId.value));
-
-watch(filtered, () => {
-  if (selectedId.value && !selected.value) selectedId.value = '';
-});
+const selected = computed(() => results.value?.schemas.find((schema) => schema.id === selectedId.value));
+const pageCount = computed(() => results.value ? Math.ceil(results.value.total / results.value.pageSize) : 0);
 
 let catalogRequest: AbortController | undefined;
-async function load () {
+let requestedPage = 1;
+async function load (page = 1) {
   catalogRequest?.abort();
   const request = new AbortController();
   catalogRequest = request;
+  requestedPage = page;
+  selectedId.value = '';
   loading.value = true;
   loadError.value = '';
   try {
-    const result = await getSchemaLibrary(request.signal);
-    if (!request.signal.aborted) schemas.value = result.schemas;
+    const result = await getSchemaLibrary({ q: query.value, topic: topic.value, engine: engine.value, page: String(page) }, request.signal);
+    if (!request.signal.aborted) results.value = result;
   } catch {
     if (!request.signal.aborted) loadError.value = 'Could not load the schema library.';
   } finally {
     if (!request.signal.aborted) loading.value = false;
   }
 }
+
+watch([query, topic, engine], (_, __, onCleanup) => {
+  catalogRequest?.abort();
+  selectedId.value = '';
+  loading.value = true;
+  loadError.value = '';
+  const timeout = window.setTimeout(() => void load(), 180);
+  onCleanup(() => window.clearTimeout(timeout));
+});
 
 watch([selectedId, retryDetail], async ([id], _, onCleanup) => {
   detail.value = undefined;
