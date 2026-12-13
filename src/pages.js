@@ -362,7 +362,7 @@ export async function homePage() {
     <button type="button" id="dgfull" aria-pressed="false">Full size</button>
     <button type="button" id="dgsave">Download SVG</button>
   </div>
-  <div class="dgview fit" id="dgview" aria-live="polite" title="Hold Space and move the pointer to pan"><p class="dgmsg">Drawing...</p></div>
+  <div class="dgview fit" id="dgview" aria-live="polite" title="Hold Space and drag with the left mouse button to pan"><p class="dgmsg">Drawing...</p></div>
 </section>
 
 <section class="dba" id="dba">

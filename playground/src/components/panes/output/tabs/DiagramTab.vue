@@ -37,7 +37,7 @@
       ref="preview"
       class="flex-1 overflow-auto p-3 dg"
       :class="fit ? 'fit' : ''"
-      title="Hold Space and move the pointer to pan"
+      title="Hold Space and drag with the left mouse button to pan"
     >
       <!-- eslint-disable-next-line vue/no-v-html -- server-escaped SVG from our own renderer -->
       <div

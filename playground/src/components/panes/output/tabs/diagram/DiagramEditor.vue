@@ -10,7 +10,7 @@
     <div v-if="!ready" class="diagram-message" role="status">
       {{ status || 'Fix the DBML errors to edit the diagram.' }}
     </div>
-    <div v-else ref="canvas" class="canvas" title="Hold Space and move the pointer to pan">
+    <div v-else ref="canvas" class="canvas" title="Hold Space and drag with the left mouse button to pan">
       <VueFlow
         v-model:nodes="nodes"
         v-model:edges="edges"
