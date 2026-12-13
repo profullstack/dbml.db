@@ -6,6 +6,7 @@ export function bindSpacePan(canvas, move) {
   const capture = { ...options, capture: true };
   const editable = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]';
   let space = false;
+  let hovered = false;
   let point;
   let drag;
   let suppressClick = false;
@@ -14,31 +15,28 @@ export function bindSpacePan(canvas, move) {
 
   const canPan = () => Boolean(move || canvas.querySelector('svg'));
 
-  function updateCursor() {
-    canvas.classList.toggle('space-panning', space && Boolean(point) && canPan());
+  function endPan() {
+    point = undefined;
+    canvas.classList.remove('space-panning');
   }
 
   function stop() {
     const pointerId = drag;
     space = false;
-    point = undefined;
+    hovered = false;
+    endPan();
     drag = undefined;
     if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) {
       canvas.releasePointerCapture(pointerId);
     }
-    updateCursor();
   }
 
   canvas.addEventListener('pointerenter', (event) => {
-    if (event.pointerType !== 'mouse') return;
-    point = { x: event.clientX, y: event.clientY };
-    updateCursor();
+    if (event.pointerType === 'mouse') hovered = true;
   }, options);
 
-  canvas.addEventListener('pointerleave', () => {
-    if (drag !== undefined) return;
-    point = undefined;
-    updateCursor();
+  canvas.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') hovered = false;
   }, options);
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -50,14 +48,13 @@ export function bindSpacePan(canvas, move) {
     point = { x: event.clientX, y: event.clientY };
     suppressClick = true;
     canvas.setPointerCapture(drag);
-    updateCursor();
+    canvas.classList.add('space-panning');
   }, capture);
 
   canvas.addEventListener('pointermove', (event) => {
-    if (event.pointerType !== 'mouse') return;
+    if (!point || event.pointerId !== drag || !(event.buttons & 1)) return;
     const previous = point;
     point = { x: event.clientX, y: event.clientY };
-    if (!space || !previous || (event.buttons && drag !== event.pointerId) || !canPan()) return;
     const dx = point.x - previous.x;
     const dy = point.y - previous.y;
     if (move) {
@@ -71,7 +68,9 @@ export function bindSpacePan(canvas, move) {
   }, options);
 
   canvas.addEventListener('lostpointercapture', (event) => {
-    if (event.pointerId === drag) drag = undefined;
+    if (event.pointerId !== drag) return;
+    drag = undefined;
+    endPan();
   }, options);
 
   canvas.addEventListener('click', (event) => {
@@ -88,17 +87,16 @@ export function bindSpacePan(canvas, move) {
     const target = event.target;
     if (target instanceof window.Element && target.closest(editable)) return;
     space = true;
-    if (point && canPan()) {
+    if (hovered && canPan()) {
       event.preventDefault();
       event.stopPropagation();
     }
-    updateCursor();
   }, capture);
 
   window.addEventListener('keyup', (event) => {
     if (event.code !== 'Space') return;
     space = false;
-    updateCursor();
+    endPan();
   }, capture);
   window.addEventListener('blur', stop, options);
   document.addEventListener('visibilitychange', stop, options);
