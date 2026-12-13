@@ -10,7 +10,7 @@
     <div v-if="!ready" class="diagram-message" role="status">
       {{ status || 'Fix the DBML errors to edit the diagram.' }}
     </div>
-    <div v-else class="canvas">
+    <div v-else ref="canvas" class="canvas" title="Hold Space and move the pointer to pan">
       <VueFlow
         v-model:nodes="nodes"
         v-model:edges="edges"
@@ -18,6 +18,7 @@
         :fit-view-options="{ padding: 0.15 }"
         :min-zoom="0.15"
         :delete-key-code="null"
+        :pan-activation-key-code="null"
         :edges-reconnectable="false"
         @node-drag-stop="rememberPositions"
         @edge-click="({ edge }) => editRef(relationships.get(edge.id))"
@@ -115,6 +116,7 @@ import {
   type ColumnInput, type DiagramColumn, type DiagramRef, type DiagramTable, type Endpoint, type Relation,
 } from '@/services/diagram-editor';
 import { useProjectStore } from '@/stores/projectStore';
+import { bindSpacePan } from '@/services/space-pan.js';
 
 type TableNodeData = { table: DiagramTable };
 type FlowTable = Node<TableNodeData, 'table'>;
@@ -139,6 +141,15 @@ const status = computed(() => document.value.error || view.value?.problem);
 const nodes = ref<FlowTable[]>([]);
 const edges = ref<Edge[]>([]);
 const flow = setupVueFlow<FlowTable>();
+const canvas = ref<HTMLElement>();
+watch(canvas, (element, _, onCleanup) => {
+  if (!element) return;
+  const pan = bindSpacePan(element, (dx, dy) => {
+    const { x, y, zoom } = flow.getViewport();
+    void flow.setViewport({ x: x + dx, y: y + dy, zoom });
+  });
+  onCleanup(pan.dispose);
+}, { flush: 'post' });
 const draft = ref<Draft>();
 const draftContext = shallowRef<typeof view.value>();
 const confirmDelete = ref(false);
@@ -398,6 +409,8 @@ function remove () {
 </script>
 
 <style scoped>
+.canvas.space-panning :deep(.vue-flow__pane),
+.canvas.space-panning :deep(.vue-flow__node) { cursor: grabbing; user-select: none; }
 .diagram-editor { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .diagram-actions, .diagram-form {
   color: var(--pf-color-ink);

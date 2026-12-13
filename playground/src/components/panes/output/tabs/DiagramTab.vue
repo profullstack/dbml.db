@@ -18,7 +18,7 @@
         v-if="!editing"
         class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50"
         :class="fit ? 'bg-gray-100' : ''"
-        @click="fit = !fit"
+        @click="toggleFit"
       >
         {{ fit ? 'Full size' : 'Fit' }}
       </button>
@@ -34,8 +34,10 @@
     <DiagramEditor v-if="editing" />
     <div
       v-else
+      ref="preview"
       class="flex-1 overflow-auto p-3 dg"
       :class="fit ? 'fit' : ''"
+      title="Hold Space and move the pointer to pan"
     >
       <!-- eslint-disable-next-line vue/no-v-html -- server-escaped SVG from our own renderer -->
       <div
@@ -57,6 +59,7 @@ import { defineAsyncComponent, ref, watch, onBeforeUnmount } from 'vue';
 import { debounce } from 'lodash-es';
 import { useProjectStore } from '@/stores/projectStore';
 import { diagram } from '@/services/dbmldb';
+import { bindSpacePan } from '@/services/space-pan.js';
 
 const project = useProjectStore();
 const DiagramEditor = defineAsyncComponent(() => import('./diagram/DiagramEditor.vue'));
@@ -65,6 +68,14 @@ const svg = ref('');
 const info = ref('');
 const message = ref('Drawing...');
 const fit = ref(true);
+const preview = ref<HTMLElement>();
+let pan: ReturnType<typeof bindSpacePan> | undefined;
+watch(preview, (canvas, _, onCleanup) => {
+  if (!canvas) return;
+  const binding = bindSpacePan(canvas);
+  pan = binding;
+  onCleanup(() => { binding.dispose(); pan = undefined; });
+}, { flush: 'post' });
 let seq = 0;
 
 async function draw () {
@@ -87,7 +98,7 @@ async function draw () {
 }
 const later = debounce(draw, 700);
 watch(() => project.currentContent, later);
-watch(() => project.currentFile, () => { svg.value = ''; draw(); });
+watch(() => project.currentFile, () => { pan?.reset(); svg.value = ''; draw(); });
 watch(editing, () => {
   ++seq;
   later.cancel();
@@ -95,6 +106,11 @@ watch(editing, () => {
 });
 draw();
 onBeforeUnmount(() => later.cancel());
+
+function toggleFit () {
+  pan?.reset();
+  fit.value = !fit.value;
+}
 
 function save () {
   const a = document.createElement('a');
@@ -114,6 +130,7 @@ function save () {
   --dg-head-collection: color-mix(in oklab, var(--pf-color-accent) 75%, #fff); --dg-head-fg-collection: #1f1405;
   --dg-head-vector: color-mix(in oklab, var(--pf-color-info) 40%, #fff); --dg-head-fg-vector: #0b1a2a;
 }
-.dg :deep(svg) { display: block; }
+.dg :deep(svg) { display: block; translate: var(--pan-x, 0px) var(--pan-y, 0px); }
 .dg.fit :deep(svg) { width: 100%; height: auto; }
+.dg.space-panning { cursor: grabbing; user-select: none; }
 </style>
