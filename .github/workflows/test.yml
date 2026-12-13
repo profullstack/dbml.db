@@ -18,6 +18,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Build the playground
+        working-directory: playground
+        run: |
+          npm ci
+          npm run build
       - name: CLI smoke test against the local server
         run: |
           PORT=18080 node src/server.js &

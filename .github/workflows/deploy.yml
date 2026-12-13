@@ -1,0 +1,70 @@
+name: Deploy dbml.db
+
+on:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      REVISION: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Deploy the tested commit from dev2
+        id: release
+        env:
+          SSH_KEY: ${{ secrets.DBML_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DBML_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SSH_KEY" || -z "$KNOWN_HOSTS" ]]; then
+            echo 'Set DBML_DEPLOY_SSH_KEY and DBML_DEPLOY_KNOWN_HOSTS in the production environment.' >&2
+            exit 1
+          fi
+          umask 077
+          key_dir="$(mktemp -d "$RUNNER_TEMP/dbml-deploy.XXXXXX")"
+          trap 'unlink "$key_dir/key"; unlink "$key_dir/known_hosts"; rmdir "$key_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$key_dir/known_hosts"
+          if ssh -T -p 2202 -i "$key_dir/key" -o UserKnownHostsFile="$key_dir/known_hosts" \
+            -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
+            anthony@dev2.profullstack.com "$REVISION"; then
+            echo 'deployed=true' >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [[ "$result" -eq 75 ]]; then
+              echo 'A newer commit is on main. Its CI run will handle deployment.'
+            else
+              exit "$result"
+            fi
+          fi
+
+      - name: Verify the revision at the public URL
+        if: steps.release.outputs.deployed == 'true'
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            probe="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt"
+            if curl -fsS --max-time 10 -H 'Cache-Control: no-cache' \
+              "https://dbml.db.pit.world/health?probe=$probe" |
+              jq -e --arg revision "$REVISION" '.ok == true and .revision == $revision' >/dev/null; then
+              echo "Production is serving $REVISION."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Production did not report deployed revision $REVISION." >&2
+          exit 1

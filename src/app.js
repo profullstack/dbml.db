@@ -176,7 +176,11 @@ app.all('/crawl', async (c) => (gateway && (await gateway.handle(c.req.raw))) ||
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0b0d0a"/><path d="M14 18h36v8H14zm0 14h16v14H14zm20 0h16v14H34z" fill="#a6ff1a"/></svg>`;
 app.get('/favicon.svg', (c) => c.body(FAVICON, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }));
 app.get('/favicon.ico', (c) => c.body(FAVICON, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }));
-app.get('/health', (c) => c.json({ ok: true, version: VERSION }));
+app.get('/health', (c) => c.json({
+  ok: true,
+  version: VERSION,
+  revision: process.env.DBML_RELEASE_SHA || undefined,
+}));
 app.get('/', async (c) => c.html(await homePage()));
 
 // The full editor: a fork of Holistics' DBML Playground (Apache-2.0) with Diagram,

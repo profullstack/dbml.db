@@ -15,6 +15,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+set --
+if [ -n "${DBML_RELEASE_SHA:-}" ]; then
+  set -- --env "DBML_RELEASE_SHA=$DBML_RELEASE_SHA"
+fi
+
 exec c0mpute apps deploy . \
   --name dbml-db \
   --port 8080 \
@@ -24,4 +29,5 @@ exec c0mpute apps deploy . \
   --replicas 3 \
   --state /data \
   --snapshot-secs 30 \
-  --wait-secs 240
+  --wait-secs 240 \
+  "$@"
