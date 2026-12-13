@@ -1,0 +1,338 @@
+// Database Sample | https://databasesample.com/database/e-commerce-platform-database
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "roles" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(50) [not null]
+  "description" VARCHAR(255) [not null]
+}
+
+Table "warehouses" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "location" VARCHAR(255) [not null]
+}
+
+Table "variant_attribute_values" {
+  "variant_id" INTEGER [not null]
+  "attribute_value_id" INTEGER [not null]
+}
+
+Table "inventories" {
+  "id" INTEGER [pk]
+  "variant_id" INTEGER [not null]
+  "warehouse_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+}
+
+Table "order_statuses" {
+  "id" INTEGER [pk]
+  "order_id" INTEGER [not null]
+  "status" VARCHAR(50) [not null]
+  "changed_at" TIMESTAMP [not null]
+  "notes" TEXT [not null]
+}
+
+Table "search_history" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "query_text" VARCHAR(255) [not null]
+  "searched_at" TIMESTAMP [not null]
+}
+
+Table "reviews" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "user_id" INTEGER [not null]
+  "rating" INTEGER [not null]
+  "title" VARCHAR(150) [not null]
+  "comment" TEXT [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "orders" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "shipping_address_id" INTEGER [not null]
+  "billing_address_id" INTEGER [not null]
+  "total_amount" DECIMAL(12,2) [not null]
+  "tax_amount" DECIMAL(12,2) [not null]
+  "shipping_cost" DECIMAL(12,2) [not null]
+  "order_date" TIMESTAMP [not null]
+}
+
+Table "payments" {
+  "id" INTEGER [pk]
+  "order_id" INTEGER [not null]
+  "payment_method_id" INTEGER [not null]
+  "amount" DECIMAL(12,2) [not null]
+  "transaction_status" VARCHAR(50) [not null]
+  "transaction_date" TIMESTAMP [not null]
+}
+
+Table "carts" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "order_items" {
+  "id" INTEGER [pk]
+  "order_id" INTEGER [not null]
+  "variant_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+  "unit_price" DECIMAL(12,2) [not null]
+}
+
+Table "payment_methods" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "provider" VARCHAR(100) [not null]
+  "account_number" VARCHAR(100) [not null]
+  "expiry_date" DATE [not null]
+}
+
+Table "variants" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "sku" VARCHAR(100) [not null]
+  "price_override" DECIMAL(12,2) [not null]
+}
+
+Table "suppliers" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(150) [not null]
+  "contact_name" VARCHAR(100) [not null]
+  "email" VARCHAR(255) [not null]
+  "phone" VARCHAR(50) [not null]
+}
+
+Table "discounts" {
+  "id" INTEGER [pk]
+  "code" VARCHAR(50) [not null]
+  "description" TEXT [not null]
+  "discount_percent" DECIMAL(5,2) [not null]
+  "active_from" TIMESTAMP [not null]
+  "active_to" TIMESTAMP [not null]
+}
+
+Table "cart_items" {
+  "id" INTEGER [pk]
+  "cart_id" INTEGER [not null]
+  "variant_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+}
+
+Table "wishlists" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "name" VARCHAR(100) [not null]
+  "created_at" TIMESTAMP [not null]
+}
+
+Table "tax_rates" {
+  "id" INTEGER [pk]
+  "country" VARCHAR(100) [not null]
+  "state" VARCHAR(100) [not null]
+  "rate" DECIMAL(5,2) [not null]
+}
+
+Table "user_roles" {
+  "user_id" INTEGER [not null]
+  "role_id" INTEGER [not null]
+}
+
+Table "addresses" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "street" VARCHAR(255) [not null]
+  "city" VARCHAR(100) [not null]
+  "state" VARCHAR(100) [not null]
+  "postal_code" VARCHAR(20) [not null]
+  "country" VARCHAR(100) [not null]
+  "is_default_shipping" BOOLEAN [not null]
+  "is_default_billing" BOOLEAN [not null]
+}
+
+Table "wishlist_items" {
+  "wishlist_id" INTEGER [not null]
+  "product_id" INTEGER [not null]
+  "added_at" TIMESTAMP [not null]
+}
+
+Table "user_profiles" {
+  "id" INTEGER [pk]
+  "user_id" INTEGER [not null]
+  "avatar_url" VARCHAR(255) [not null]
+  "birth_date" DATE [not null]
+  "gender" VARCHAR(20) [not null]
+}
+
+Table "users" {
+  "id" INTEGER [pk]
+  "email" VARCHAR(255) [not null]
+  "password_hash" VARCHAR(255) [not null]
+  "first_name" VARCHAR(100) [not null]
+  "last_name" VARCHAR(100) [not null]
+  "phone" VARCHAR(50) [not null]
+}
+
+Table "shippers" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "phone" VARCHAR(50) [not null]
+  "tracking_url_template" VARCHAR(255) [not null]
+}
+
+Table "categories" {
+  "id" INTEGER [pk]
+  "parent_id" INTEGER
+  "name" VARCHAR(100) [not null]
+  "slug" VARCHAR(150) [not null]
+  "description" TEXT [not null]
+}
+
+Table "product_attributes" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "type" VARCHAR(50) [not null]
+}
+
+Table "products" {
+  "id" INTEGER [pk]
+  "brand_id" INTEGER [not null]
+  "category_id" INTEGER [not null]
+  "name" VARCHAR(255) [not null]
+  "slug" VARCHAR(255) [not null]
+  "description" TEXT [not null]
+  "base_price" DECIMAL(12,2) [not null]
+  "sku" VARCHAR(100) [not null]
+  "is_active" BOOLEAN [not null]
+}
+
+Table "shipments" {
+  "id" INTEGER [pk]
+  "order_id" INTEGER [not null]
+  "shipper_id" INTEGER [not null]
+  "tracking_number" VARCHAR(100) [not null]
+  "shipped_date" TIMESTAMP [not null]
+  "estimated_delivery" DATE [not null]
+}
+
+Table "product_suppliers" {
+  "product_id" INTEGER [not null]
+  "supplier_id" INTEGER [not null]
+  "cost_price" DECIMAL(12,2) [not null]
+}
+
+Table "product_images" {
+  "id" INTEGER [pk]
+  "product_id" INTEGER [not null]
+  "url" VARCHAR(255) [not null]
+  "sort_order" INTEGER [not null]
+}
+
+Table "brands" {
+  "id" INTEGER [pk]
+  "name" VARCHAR(100) [not null]
+  "slug" VARCHAR(150) [not null]
+  "description" TEXT [not null]
+  "logo_url" VARCHAR(255) [not null]
+}
+
+Table "shipment_items" {
+  "shipment_id" INTEGER [not null]
+  "order_item_id" INTEGER [not null]
+  "quantity" INTEGER [not null]
+}
+
+Table "product_attribute_values" {
+  "id" INTEGER [pk]
+  "attribute_id" INTEGER [not null]
+  "value" VARCHAR(255) [not null]
+}
+
+Table "product_discounts" {
+  "product_id" INTEGER [not null]
+  "discount_id" INTEGER [not null]
+}
+
+Ref:"order_items"."id" < "shipment_items"."order_item_id"
+
+Ref:"users"."id" < "payment_methods"."user_id"
+
+Ref:"addresses"."id" < "orders"."billing_address_id"
+
+Ref:"shippers"."id" < "shipments"."shipper_id"
+
+Ref:"users"."id" < "carts"."user_id"
+
+Ref:"product_attributes"."id" < "product_attribute_values"."attribute_id"
+
+Ref:"users"."id" < "wishlists"."user_id"
+
+Ref:"orders"."id" < "order_items"."order_id"
+
+Ref:"products"."id" < "wishlist_items"."product_id"
+
+Ref:"variants"."id" < "inventories"."variant_id"
+
+Ref:"users"."id" < "addresses"."user_id"
+
+Ref:"addresses"."id" < "orders"."shipping_address_id"
+
+Ref:"shipments"."id" < "shipment_items"."shipment_id"
+
+Ref:"users"."id" < "user_roles"."user_id"
+
+Ref:"users"."id" < "reviews"."user_id"
+
+Ref:"wishlists"."id" < "wishlist_items"."wishlist_id"
+
+Ref:"users"."id" < "search_history"."user_id"
+
+Ref:"roles"."id" < "user_roles"."role_id"
+
+Ref:"carts"."id" < "cart_items"."cart_id"
+
+Ref:"products"."id" < "reviews"."product_id"
+
+Ref:"suppliers"."id" < "product_suppliers"."supplier_id"
+
+Ref:"product_attribute_values"."id" < "variant_attribute_values"."attribute_value_id"
+
+Ref:"variants"."id" < "order_items"."variant_id"
+
+Ref:"products"."id" < "product_suppliers"."product_id"
+
+Ref:"products"."id" < "product_discounts"."product_id"
+
+Ref:"variants"."id" < "cart_items"."variant_id"
+
+Ref:"variants"."id" < "variant_attribute_values"."variant_id"
+
+Ref:"categories"."id" < "products"."category_id"
+
+Ref:"products"."id" < "product_images"."product_id"
+
+Ref:"orders"."id" < "payments"."order_id"
+
+Ref:"products"."id" < "variants"."product_id"
+
+Ref:"orders"."id" < "shipments"."order_id"
+
+Ref:"users"."id" < "user_profiles"."user_id"
+
+Ref:"brands"."id" < "products"."brand_id"
+
+Ref:"categories"."id" < "categories"."parent_id"
+
+Ref:"warehouses"."id" < "inventories"."warehouse_id"
+
+Ref:"discounts"."id" < "product_discounts"."discount_id"
+
+Ref:"users"."id" < "orders"."user_id"
+
+Ref:"payment_methods"."id" < "payments"."payment_method_id"
+
+Ref:"orders"."id" < "order_statuses"."order_id"

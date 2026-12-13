@@ -154,6 +154,29 @@ test('HTTP: validate, convert, 422, 400', async () => {
   assert.equal(r.status, 400);
 });
 
+test('schema library finds specialized templates and pages through public schemas', async () => {
+  const list = async (query) => (await app.request(`/api/v1/schema-library?${query}`)).json();
+  const first = await list('topic=Wikidata');
+  const second = await list('topic=Wikidata&page=2');
+  assert.equal(first.total, 10_000);
+  assert.equal(first.schemas.length, first.pageSize);
+  assert.equal(second.page, 2);
+  assert.ok(second.schemas.every(({ id }) => !first.schemas.some((schema) => schema.id === id)));
+
+  const source = second.schemas[0];
+  const preview = await (await app.request(`/api/v1/schema-library/${source.id}`)).json();
+  assert.match(preview.svg, /^<svg /);
+  assert.equal(preview.source.license, 'CC BY 4.0');
+  assert.equal(parse(preview.dbml).model.tables.length, source.tableCount);
+
+  const documents = await list('q=mongodb');
+  assert.ok(documents.schemas.some(({ id }) => id === 'document-publishing'));
+  const vectors = await list('q=embeddings&engine=Qdrant');
+  assert.deepEqual(vectors.schemas.map(({ id }) => id), ['product-vectors']);
+  const gis = await list('q=postgis&topic=Geospatial');
+  assert.deepEqual(gis.schemas.map(({ id }) => id), ['transit-gis', 'delivery-gis']);
+});
+
 test('MCP: tools/list and tools/call', async () => {
   const post = (body) => app.request('/mcp', {
     method: 'POST',

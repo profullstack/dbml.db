@@ -83,8 +83,18 @@ export interface LibrarySchemaDetail extends LibrarySchema {
   tables: { name: string; columns: { name: string; type: string; pk: boolean }[] }[];
 }
 
-export const getSchemaLibrary = (signal?: AbortSignal) =>
-  json<{ schemas: LibrarySchema[] }>('/api/v1/schema-library', { signal });
+export interface LibraryResults {
+  schemas: LibrarySchema[];
+  total: number;
+  catalogSize: number;
+  page: number;
+  pageSize: number;
+  topics: string[];
+  engines: string[];
+}
+
+export const getSchemaLibrary = (filters: { q: string; topic: string; engine: string; page: string }, signal?: AbortSignal) =>
+  json<LibraryResults>(`/api/v1/schema-library?${new URLSearchParams(filters)}`, { signal });
 export const getLibrarySchema = (id: string, signal?: AbortSignal) =>
   json<LibrarySchemaDetail>(`/api/v1/schema-library/${encodeURIComponent(id)}`, { signal });
 

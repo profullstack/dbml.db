@@ -224,11 +224,20 @@ Open **Schemas** in the playground or choose **New → Browse schema library**.
 Search and filter by topic or database engine, then preview the diagram, table
 structure or DBML. Import opens an editable copy in a new project file.
 
-The library combines starter templates with schema snapshots from public
-repositories. Each imported snapshot carries its source and license. The
-catalog and previews are served by `GET /api/v1/schema-library` and
-`GET /api/v1/schema-library/:id`. To refresh the checked-in snapshots after
-updating their pinned sources, run `node scripts/sync-schema-library.mjs`.
+The library combines starter templates, including MongoDB, pgvector, Qdrant
+and PostGIS, with public schema snapshots. It includes selected CC0 designs from
+[Database Sample](https://databasesample.com/databases) and 10,000 DBML adaptations
+from [WikiDBs 10k](https://zenodo.org/records/8227452) by Liane Vogel and Carsten
+Binnig, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+WikiDBs adaptations carry attribution and add Wikidata entity IDs as keys.
+The catalog contains schema definitions and excludes CSV row data.
+
+`GET /api/v1/schema-library` accepts `q`, `topic`, `engine` and `page` and
+returns up to 24 results, a matching count, and available filters.
+`GET /api/v1/schema-library/:id` returns the schema, diagram and table details.
+Refresh the pinned GitHub snapshots with `node scripts/sync-schema-library.mjs`.
+Regenerate WikiDBs with `python3 scripts/sync-wikidbs.py wikidbs_10k.zip`
+using the original archive from Zenodo.
 
 ```sh
 cd playground && npm ci && VITE_DBML_API=https://dbml.db.pit.world npx vite  # dev on :3001

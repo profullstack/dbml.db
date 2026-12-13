@@ -1,0 +1,25 @@
+Project product_search {
+  database_type: 'Qdrant'
+}
+
+Table product_embeddings {
+  id uuid [pk]
+  embedding vector(768) [not null, note: 'Match this dimension to your embedding model']
+  sku varchar(64) [not null]
+  title text [not null]
+  category varchar(80) [not null]
+  brand varchar(80)
+  in_stock boolean [not null]
+
+  indexes {
+    category
+    brand
+    in_stock
+  }
+}
+
+Metadata Table product_embeddings {
+  kind: 'vector'
+  metric: 'cosine'
+  index: 'hnsw'
+}

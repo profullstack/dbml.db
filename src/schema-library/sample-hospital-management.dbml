@@ -1,0 +1,152 @@
+// Database Sample | https://databasesample.com/database/hospital-management
+// CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+
+Table "Bill_Items" {
+  "BillItemID" INT [pk, increment]
+  "BillID" INT
+  "Description" TEXT
+  "Amount" DECIMAL(10,2)
+}
+
+Table "Appointments" {
+  "AppointmentID" INT [pk, increment]
+  "PatientID" INT
+  "DoctorID" INT
+  "AppointmentDate" DATETIME
+  "Status" VARCHAR(50)
+  "Reason" TEXT
+}
+
+Table "Staff" {
+  "StaffID" INT [pk, increment]
+  "FirstName" VARCHAR(50) [not null]
+  "LastName" VARCHAR(50) [not null]
+  "Gender" VARCHAR(10)
+  "DateOfBirth" DATE
+  "Phone" VARCHAR(15)
+  "Email" VARCHAR(100)
+  "Position" VARCHAR(100)
+  "DepartmentID" INT
+}
+
+Table "Admissions" {
+  "AdmissionID" INT [pk, increment]
+  "PatientID" INT
+  "RoomID" INT
+  "AdmissionDate" DATETIME
+  "DischargeDate" DATETIME
+  "Notes" TEXT
+}
+
+Table "Departments" {
+  "DepartmentID" INT [pk, increment]
+  "DepartmentName" VARCHAR(100) [not null]
+  "Description" TEXT
+}
+
+Table "Doctors" {
+  "DoctorID" INT [pk, increment]
+  "FirstName" VARCHAR(50) [not null]
+  "LastName" VARCHAR(50) [not null]
+  "Gender" VARCHAR(10)
+  "DateOfBirth" DATE
+  "Phone" VARCHAR(15)
+  "Email" VARCHAR(100)
+  "DepartmentID" INT
+  "Specialty" VARCHAR(100)
+}
+
+Table "Patient_Treatments" {
+  "PatientTreatmentID" INT [pk, increment]
+  "PatientID" INT
+  "TreatmentID" INT
+  "TreatmentDate" DATE
+  "Notes" TEXT
+}
+
+Table "Bills" {
+  "BillID" INT [pk, increment]
+  "PatientID" INT
+  "BillDate" DATE
+  "TotalAmount" DECIMAL(10,2)
+  "Status" VARCHAR(50)
+}
+
+Table "Prescription_Details" {
+  "PrescriptionDetailID" INT [pk, increment]
+  "PrescriptionID" INT
+  "MedicationName" VARCHAR(100)
+  "Dosage" VARCHAR(50)
+  "Duration" VARCHAR(50)
+}
+
+Table "Rooms" {
+  "RoomID" INT [pk, increment]
+  "RoomNumber" VARCHAR(10) [not null]
+  "RoomType" VARCHAR(50)
+  "Status" VARCHAR(50)
+  "DepartmentID" INT
+}
+
+Table "Prescriptions" {
+  "PrescriptionID" INT [pk, increment]
+  "PatientID" INT
+  "DoctorID" INT
+  "PrescriptionDate" DATE
+  "Notes" TEXT
+}
+
+Table "Treatments" {
+  "TreatmentID" INT [pk, increment]
+  "TreatmentName" VARCHAR(100) [not null]
+  "Description" TEXT
+  "Cost" DECIMAL(10,2)
+}
+
+Table "Patients" {
+  "PatientID" INT [pk, increment]
+  "FirstName" VARCHAR(50) [not null]
+  "LastName" VARCHAR(50) [not null]
+  "Gender" VARCHAR(10)
+  "DateOfBirth" DATE
+  "Phone" VARCHAR(15)
+  "Email" VARCHAR(100)
+  "Address" TEXT
+  "EmergencyContactName" VARCHAR(100)
+  "EmergencyContactPhone" VARCHAR(15)
+}
+
+Table "Users" {
+  "UserID" INT [pk, increment]
+  "Username" VARCHAR(50) [unique, not null]
+  "Password" VARCHAR(255) [not null]
+  "Role" VARCHAR(50)
+}
+
+Ref:"Patients"."PatientID" < "Bills"."PatientID"
+
+Ref:"Doctors"."DoctorID" < "Prescriptions"."DoctorID"
+
+Ref:"Rooms"."RoomID" < "Admissions"."RoomID"
+
+Ref:"Patients"."PatientID" < "Appointments"."PatientID"
+
+Ref:"Prescriptions"."PrescriptionID" < "Prescription_Details"."PrescriptionID"
+
+Ref:"Patients"."PatientID" < "Patient_Treatments"."PatientID"
+
+Ref:"Doctors"."DoctorID" < "Appointments"."DoctorID"
+
+Ref:"Departments"."DepartmentID" < "Staff"."DepartmentID"
+
+Ref:"Departments"."DepartmentID" < "Rooms"."DepartmentID"
+
+Ref:"Patients"."PatientID" < "Admissions"."PatientID"
+
+Ref:"Bills"."BillID" < "Bill_Items"."BillID"
+
+Ref:"Departments"."DepartmentID" < "Doctors"."DepartmentID"
+
+Ref:"Patients"."PatientID" < "Prescriptions"."PatientID"
+
+Ref:"Treatments"."TreatmentID" < "Patient_Treatments"."TreatmentID"
