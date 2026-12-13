@@ -3,6 +3,7 @@ import { RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS } from './dbml.js';
 import { TOOL_NAMES } from './mcp.js';
 import { SYNTAX } from './syntax.js';
 import { VERSION } from './version.js';
+import { bindSpacePan } from '../playground/src/services/space-pan.js';
 
 export const SITE = (process.env.SITE_URL || 'https://dbml.db.pit.world').replace(/\/$/, '') + '/';
 const HOST = new URL(SITE).host;
@@ -76,7 +77,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
 .dg .bar{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
 .dg .bar h2{margin:0 auto 0 0;font-size:18px}
 .dgview{overflow:auto;max-height:640px;padding:8px;--dg-card:var(--bg);--dg-fg:var(--fg);--dg-mute:var(--mute);--dg-head:var(--acc);--dg-line:var(--info);--dg-border:var(--line)}
-.dgview svg{display:block}.dgview.fit svg{width:100%;height:auto;max-height:620px}
+.dgview svg{display:block;translate:var(--pan-x,0px) var(--pan-y,0px)}.dgview.fit svg{width:100%;height:auto;max-height:620px}
+.dgview.space-panning{cursor:grabbing;user-select:none}
 .dgmsg{color:var(--mute);padding:12px}
 .dba{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
 .dba textarea{min-height:90px;font-family:inherit;font-size:16px}
@@ -193,6 +195,7 @@ const PLAYGROUND_JS = `<script>
 
   // ------------------------------------------------------------ diagram --
   const view = $('#dgview'), info = $('#dginfo');
+  const diagramPan = (${bindSpacePan.toString()})(view);
   let lastSvg = '', seq = 0, timer = 0;
   const draw = async () => {
     const mine = ++seq;
@@ -212,7 +215,7 @@ const PLAYGROUND_JS = `<script>
     } catch (e) { if (mine === seq) info.textContent = 'could not draw: ' + e.message; }
   };
   $('#src').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 500); });
-  const mode = (fit) => { view.classList.toggle('fit', fit); $('#dgfit').setAttribute('aria-pressed', fit); $('#dgfull').setAttribute('aria-pressed', !fit); };
+  const mode = (fit) => { diagramPan.reset(); view.classList.toggle('fit', fit); $('#dgfit').setAttribute('aria-pressed', fit); $('#dgfull').setAttribute('aria-pressed', !fit); };
   $('#dgfit').addEventListener('click', () => mode(true));
   $('#dgfull').addEventListener('click', () => mode(false));
   $('#dgsave').addEventListener('click', () => {
@@ -359,7 +362,7 @@ export async function homePage() {
     <button type="button" id="dgfull" aria-pressed="false">Full size</button>
     <button type="button" id="dgsave">Download SVG</button>
   </div>
-  <div class="dgview fit" id="dgview" aria-live="polite"><p class="dgmsg">Drawing...</p></div>
+  <div class="dgview fit" id="dgview" aria-live="polite" title="Hold Space and move the pointer to pan"><p class="dgmsg">Drawing...</p></div>
 </section>
 
 <section class="dba" id="dba">

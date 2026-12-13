@@ -14,6 +14,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN corepack enable && pnpm install --prod --frozen-lockfile && pnpm store prune
 COPY --chown=node:node src ./src
+COPY --chown=node:node playground/src/services/space-pan.js ./playground/src/services/
 COPY --from=playground --chown=node:node /pg/dist ./playground/dist
 COPY --chown=node:node playground/LICENSE playground/NOTICE ./playground/
 RUN chmod -R a+rX /app && install -d -o node -g node -m 750 /data
