@@ -181,13 +181,17 @@ app.get('/health', (c) => c.json({
   version: VERSION,
   revision: process.env.DBML_RELEASE_SHA || undefined,
 }));
-app.get('/', async (c) => c.html(await homePage()));
+app.get('/', async (c) => c.html(await homePage(), 200, { 'cache-control': 'no-cache' }));
 
 // The full editor: a fork of Holistics' DBML Playground (Apache-2.0) with Diagram,
 // Ask AI and MCP tabs, built into playground/dist by the Dockerfile.
 const PLAYGROUND_DIST = fileURLToPath(new URL('../playground/dist/', import.meta.url));
 app.get('/playground', (c) => c.redirect('/playground/', 301));
-app.use('/playground/assets/*', async (c, next) => { await next(); c.header('cache-control', 'public, max-age=31536000, immutable'); });
+app.use('/playground/*', async (c, next) => {
+  await next();
+  const immutable = c.req.path.startsWith('/playground/assets/') && (c.res.ok || c.res.status === 304);
+  c.header('cache-control', immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
+});
 app.use('/playground/*', serveStatic({
   root: PLAYGROUND_DIST,
   // .br/.gz written by playground/scripts/compress.mjs: the gateway refuses bodies over 5 MiB.

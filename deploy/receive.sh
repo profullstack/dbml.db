@@ -30,10 +30,16 @@ if [ "$revision" != "$tip" ]; then
 fi
 
 # Refuse to publish under a different owner or against an empty CLI setup.
-app_id=$(c0mpute apps status dbml-db --json | jq -er '.record.app_id')
+app_status=$(c0mpute apps status dbml-db --json)
+app_id=$(printf '%s' "$app_status" | jq -er '.record.app_id')
 if [ "$app_id" != c5a47367d28d7c160454 ]; then
   echo "Unexpected c0mpute app id: $app_id" >&2
   exit 1
+fi
+
+if printf '%s' "$app_status" | jq -e --arg sha "$revision" '.record.env.DBML_RELEASE_SHA == $sha' >/dev/null; then
+  echo "$revision is already published. Checking the public rollout can resume without rebuilding."
+  exit 0
 fi
 
 checkout=$(mktemp -d "$deployment_dir/checkout.XXXXXX")

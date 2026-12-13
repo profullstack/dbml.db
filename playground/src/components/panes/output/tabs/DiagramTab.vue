@@ -7,7 +7,8 @@
         aria-live="polite"
       >{{ editing ? 'Click a table, column, or relationship to edit. Drag between column dots to connect.' : info }}</span>
       <button
-        class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50 whitespace-nowrap"
+        class="px-2 py-1 rounded border cursor-pointer whitespace-nowrap font-semibold"
+        :class="editing ? 'border-gray-300 hover:bg-gray-50' : 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'"
         :aria-pressed="editing"
         @click="editing = !editing"
       >

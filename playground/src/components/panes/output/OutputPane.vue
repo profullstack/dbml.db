@@ -33,7 +33,7 @@
               <span class="relative w-1.5 h-1.5 rounded-full bg-blue-500" />
             </span>
           </span>
-          <span class="@[460px]/tabbar:inline hidden">{{ tab.label }}</span>
+          <span :class="tab.id === OutputTabId.Diagram || tab.id === OutputTabId.Reference ? '' : '@[460px]/tabbar:inline hidden'">{{ tab.label }}</span>
         </button>
         <template #popper>
           <span class="text-xs">{{ tab.label }}</span>
@@ -207,6 +207,10 @@ const activeTab = computed({
 // dbml.db: /playground/#db=<name> (from My databases) attaches that database: its live schema
 // opens in the editor and the dbadmin tab, which builds what is asked for, comes up.
 if (/(?:^|[#&])db=/.test(window.location.hash)) activeTab.value = OutputTabId.Ask;
+else {
+  const tab = new URLSearchParams(window.location.search).get('tab');
+  if (tab === OutputTabId.Diagram || tab === OutputTabId.Reference) activeTab.value = tab;
+}
 initDbadmin();
 // Keep the frame mounted after its first visit so readers can return to their place.
 const referenceOpened = ref(false);
