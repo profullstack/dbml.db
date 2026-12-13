@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col">
     <div
-      class="flex-shrink-0 border-b border-gray-200 bg-white flex items-center px-1 h-[33px] overflow-hidden @container/tabbar"
+      class="flex-shrink-0 border-b border-gray-200 bg-white flex items-center px-1 h-[33px] overflow-x-auto [scrollbar-width:none] @container/tabbar"
     >
       <VTooltip
         v-for="tab in TABS"
@@ -15,6 +15,9 @@
           :class="activeTab === tab.id
             ? 'border-blue-600 text-blue-700'
             : 'border-transparent text-gray-600 hover:text-gray-900'"
+          :aria-label="tab.label"
+          :aria-pressed="activeTab === tab.id"
+          :title="tab.label"
           @click="activeTab = tab.id"
         >
           <span class="relative inline-flex flex-shrink-0">
@@ -73,6 +76,11 @@
         v-if="activeTab === OutputTabId.Diagram"
         class="h-full"
       />
+      <ReferenceTab
+        v-if="referenceOpened"
+        v-show="activeTab === OutputTabId.Reference"
+        class="h-full"
+      />
       <AskTab
         v-if="activeTab === OutputTabId.Ask"
         class="h-full"
@@ -98,11 +106,13 @@ import {
   PhAt,
   PhDatabase,
   PhGraph,
+  PhBookOpenText,
   PhChatCircleDots,
   PhCloudArrowUp,
   PhPlugs,
 } from '@phosphor-icons/vue';
 import DiagramTab from './tabs/DiagramTab.vue';
+import ReferenceTab from './tabs/ReferenceTab.vue';
 import AskTab from './tabs/AskTab.vue';
 import { initDbadmin } from '@/services/dbadmin';
 import McpTab from './tabs/McpTab.vue';
@@ -149,6 +159,11 @@ const TABS: Tab[] = [
     icon: PhGraph,
   },
   {
+    id: OutputTabId.Reference,
+    label: 'Reference',
+    icon: PhBookOpenText,
+  },
+  {
     id: OutputTabId.Ask,
     label: 'c0mpute dbadmin',
     icon: PhChatCircleDots,
@@ -193,6 +208,11 @@ const activeTab = computed({
 // opens in the editor and the dbadmin tab, which builds what is asked for, comes up.
 if (/(?:^|[#&])db=/.test(window.location.hash)) activeTab.value = OutputTabId.Ask;
 initDbadmin();
+// Keep the frame mounted after its first visit so readers can return to their place.
+const referenceOpened = ref(false);
+watch(activeTab, (tab) => {
+  if (tab === OutputTabId.Reference) referenceOpened.value = true;
+}, { immediate: true });
 const DECOR_STORAGE_KEY = 'playground:showDecorations';
 
 function loadDecorPrefs (): Record<string, boolean> {
