@@ -66,7 +66,8 @@ jobs:
               if page=$(curl -fsS --max-time 15 "$site/playground/"); then
                 entry=$(printf '%s\n' "$page" | sed -n 's/.*<script type="module"[^>]*src="\([^"]*\)".*/\1/p')
                 if [[ "$entry" == /playground/assets/*.js ]] &&
-                  curl -fsSI --max-time 10 "$site$entry" >/dev/null; then
+                  asset=$(curl -fsSI --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "$site$entry") &&
+                  [[ "$asset" == '200 text/javascript'* || "$asset" == '200 application/javascript'* ]]; then
                   echo "Production is serving $REVISION and its playground bundle."
                   exit 0
                 fi
