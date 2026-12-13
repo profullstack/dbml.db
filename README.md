@@ -130,11 +130,24 @@ checkout instead of a plain 429. Keys live in the logicsrc vault
 
 ## Deploy
 
-c0mpute Apps (stateless, 2 copies, primary on vienna2, dev2 allowed):
+GitHub Actions deploys the tip of `main` when its `test` workflow passes.
+The deploy job connects to dev2 using the restricted key in the GitHub
+`production` environment. The forced command, `deploy/receive.sh`, checks the
+tested SHA against `main` and runs `deploy/deploy.sh` under the existing c0mpute
+app owner. c0mpute keeps three replicas and snapshots the SQLite state in
+`/data`. Actions checks that the public `/health` endpoint reports the deployed
+SHA.
+
+The dev2 key is restricted to `$HOME/.local/libexec/dbml-db-deploy`, a copy of
+`deploy/receive.sh`. The GitHub production secrets are
+`DBML_DEPLOY_SSH_KEY` and `DBML_DEPLOY_KNOWN_HOSTS`. The c0mpute owner identity
+and app secrets stay on dev2.
+
+To deploy manually from a clean checkout on dev2 with that owner identity:
 
 ```sh
-sh deploy/deploy.sh                       # prints the app id
-moshcode name c0mpute dbml.db <app_id>    # only when the app id changes
+DBML_RELEASE_SHA="$(git rev-parse HEAD)" sh deploy/deploy.sh
+curl -fsS -H 'Cache-Control: no-cache' https://dbml.db.pit.world/health
 ```
 
 The Moshpit name `dbml.db` (ending `.db`) serves the app; the web2 address is
