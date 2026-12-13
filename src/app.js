@@ -11,6 +11,7 @@ import {
 import { handleMcp, TOOL_NAMES } from './mcp.js';
 import { diagram } from './diagram.js';
 import { EXAMPLES } from './examples.js';
+import { librarySchema, listLibrarySchemas } from './schema-library.js';
 import { SYNTAX } from './syntax.js';
 import { docsPage, homePage, SITE } from './pages.js';
 import { VERSION } from './version.js';
@@ -120,6 +121,11 @@ app.post('/api/v1/parse', api('dbml', (t) => parse(t)));
 app.post('/api/v1/diagram', api('dbml', (t) => diagram(t)));
 app.post('/api/v1/export', api('dbml', (t, b) => exportSchema(t, b.target || b.to || 'postgres')));
 app.get('/api/v1/examples', (c) => c.json(EXAMPLES));
+app.get('/api/v1/schema-library', (c) => c.json({ schemas: listLibrarySchemas() }));
+app.get('/api/v1/schema-library/:id', (c) => {
+  const schema = librarySchema(c.req.param('id'));
+  return schema ? c.json(schema) : c.json({ error: 'Schema not found' }, 404);
+});
 app.post('/api/v1/summary', api('dbml', (t) => summarize(t)));
 app.post('/api/v1/review', api('dbml', (t, b) => review(t, { rules: Array.isArray(b.rules) ? b.rules : b.rules ? String(b.rules).split(',') : null })));
 app.post('/api/v1/format', api('dbml', (t) => format(t)));
@@ -146,6 +152,8 @@ app.get('/api/v1', (c) => c.json({
     'POST /api/v1/parse': '{dbml} -> {valid, errors[], model}',
     'POST /api/v1/export': `{dbml, target: ${EXPORT_TARGET_NAMES.join('|')}} -> {ok, target, kind, filename, content} (SQL, MongoDB, pgvector, Qdrant, Pinecone)`,
     'GET /api/v1/examples': '{sql, document, vector} starter DBML-X schemas',
+    'GET /api/v1/schema-library': 'Catalog of public and starter schemas',
+    'GET /api/v1/schema-library/:id': 'DBML, table structure and ER diagram for a catalog schema',
     'POST /api/v1/diagram': '{dbml} -> {valid, errors[], svg} (ER diagram as SVG)',
     'POST /api/v1/summary': '{dbml} -> {valid, summary}',
     'POST /api/v1/review': '{dbml, rules?} -> {valid, score, counts, findings[]}',

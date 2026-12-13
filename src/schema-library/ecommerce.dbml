@@ -1,0 +1,655 @@
+// Adapted to DBML from https://github.com/larbisahli/e-commerce-database-schema/blob/43c8fea87e35f49043089d0326c3a771e1222b68/init.sql
+// Source license: MIT
+//
+// MIT License
+//
+// Copyright (c) 2020 Larbi Sahli
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+Table "roles" {
+  "id" SERIAL [not null, increment]
+  "role_name" VARCHAR(255) [not null]
+  "privileges" "TEXT[]"
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "staff_accounts" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "role_id" INTEGER
+  "first_name" VARCHAR(100) [not null]
+  "last_name" VARCHAR(100) [not null]
+  "phone_number" VARCHAR(100)
+  "email" VARCHAR(255) [unique, not null]
+  "password_hash" TEXT [not null]
+  "active" BOOLEAN [default: true]
+  "image" TEXT
+  "placeholder" TEXT
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "categories" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "parent_id" UUID
+  "category_name" VARCHAR(255) [unique, not null]
+  "category_description" TEXT
+  "icon" TEXT
+  "image" TEXT
+  "placeholder" TEXT
+  "active" BOOLEAN [default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "products" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "slug" TEXT [unique, not null]
+  "product_name" VARCHAR(255) [not null]
+  "sku" VARCHAR(255)
+  "sale_price" NUMERIC [not null, default: 0]
+  "compare_price" NUMERIC [default: 0]
+  "buying_price" NUMERIC
+  "quantity" INTEGER [not null, default: 0]
+  "short_description" VARCHAR(165) [not null]
+  "product_description" TEXT [not null]
+  "product_type" VARCHAR(64) [check: `product_type IN ('simple', 'variable')`]
+  "published" BOOLEAN [default: false]
+  "disable_out_of_stock" BOOLEAN [default: true]
+  "note" TEXT
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Checks {
+    `compare_price > sale_price OR compare_price = 0`
+  }
+
+  Indexes {
+    id [pk]
+    published [name: "idx_product_publish"]
+  }
+}
+
+Table "product_categories" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_id" UUID [not null]
+  "category_id" UUID [not null]
+
+  Indexes {
+    id [pk]
+    (product_id, category_id) [name: "idx_product_category"]
+  }
+}
+
+Table "product_shipping_info" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_id" UUID
+  "weight" NUMERIC [not null, default: 0]
+  "weight_unit" VARCHAR(10) [check: `weight_unit IN ('g', 'kg')`]
+  "volume" NUMERIC [not null, default: 0]
+  "volume_unit" VARCHAR(10) [check: `volume_unit IN ('l', 'ml')`]
+  "dimension_width" NUMERIC [not null, default: 0]
+  "dimension_height" NUMERIC [not null, default: 0]
+  "dimension_depth" NUMERIC [not null, default: 0]
+  "dimension_unit" VARCHAR(10) [check: `dimension_unit IN ('l', 'ml')`]
+
+  Indexes {
+    id [pk]
+    product_id [name: "idx_product_shipping_info_product_id"]
+  }
+}
+
+Table "gallery" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_id" UUID
+  "image" TEXT [not null]
+  "placeholder" TEXT [not null]
+  "is_thumbnail" BOOLEAN [default: false]
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+
+  Indexes {
+    id [pk]
+    (product_id, is_thumbnail) [name: "idx_image_gallery"]
+  }
+}
+
+Table "attributes" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "attribute_name" VARCHAR(255) [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "attribute_values" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "attribute_id" UUID [not null]
+  "attribute_value" VARCHAR(255) [not null]
+  "color" VARCHAR(50)
+
+  Indexes {
+    id [pk]
+    attribute_id [name: "idx_attribute_values"]
+  }
+}
+
+Table "product_attributes" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_id" UUID [not null]
+  "attribute_id" UUID [not null]
+
+  Indexes {
+    id [pk]
+    (product_id, attribute_id) [name: "idx_product_attribute_fk"]
+  }
+}
+
+Table "product_attribute_values" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_attribute_id" UUID [not null]
+  "attribute_value_id" UUID [not null]
+
+  Indexes {
+    id [pk]
+    product_attribute_id [name: "idx_product_attribute_values_product_attribute_id"]
+    attribute_value_id [name: "idx_product_attribute_values_attribute_value_id"]
+  }
+}
+
+Table "variant_options" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "title" TEXT [not null]
+  "image_id" UUID
+  "product_id" UUID [not null]
+  "sale_price" NUMERIC [not null, default: 0]
+  "compare_price" NUMERIC [default: 0]
+  "buying_price" NUMERIC
+  "quantity" INTEGER [not null, default: 0]
+  "sku" VARCHAR(255)
+  "active" BOOLEAN [default: true]
+
+  Checks {
+    `compare_price > sale_price OR compare_price = 0`
+  }
+
+  Indexes {
+    id [pk]
+    product_id [name: "idx_variant_options_product_id"]
+  }
+}
+
+Table "variants" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "variant_option" TEXT [not null]
+  "product_id" UUID [not null]
+  "variant_option_id" UUID [not null]
+
+  Indexes {
+    id [pk]
+    product_id [name: "idx_product_id_variants"]
+    variant_option_id [name: "idx_variant_option_id_variants"]
+  }
+}
+
+Table "variant_values" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "variant_id" UUID [not null]
+  "product_attribute_value_id" UUID [not null]
+
+  Indexes {
+    id [pk]
+    variant_id [name: "idx_variant_id_variant_values"]
+    product_attribute_value_id [name: "idx_product_attribute_value_id_variant_values"]
+  }
+}
+
+Table "customers" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "first_name" VARCHAR(100) [not null]
+  "last_name" VARCHAR(100) [not null]
+  "email" TEXT [unique, not null]
+  "password_hash" TEXT [not null]
+  "active" BOOLEAN [default: true]
+  "registered_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+
+  Indexes {
+    id [pk]
+    email [name: "idx_customer_email"]
+  }
+}
+
+Table "customer_addresses" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "customer_id" UUID
+  "address_line1" TEXT [not null]
+  "address_line2" TEXT
+  "phone_number" VARCHAR(255) [not null]
+  "dial_code" VARCHAR(100) [not null]
+  "country" VARCHAR(255) [not null]
+  "postal_code" VARCHAR(255) [not null]
+  "city" VARCHAR(255) [not null]
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "coupons" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "code" VARCHAR(50) [unique, not null]
+  "discount_value" NUMERIC
+  "discount_type" VARCHAR(50) [not null]
+  "times_used" NUMERIC [not null, default: 0]
+  "max_usage" NUMERIC
+  "order_amount_limit" NUMERIC
+  "coupon_start_date" TIMESTAMPTZ
+  "coupon_end_date" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+    code [name: "idx_code_coupons"]
+  }
+}
+
+Table "product_coupons" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_id" UUID [not null]
+  "coupon_id" UUID [not null]
+
+  Indexes {
+    id [pk]
+    (product_id, coupon_id) [name: "idx_product_id_coupon_id_product_coupons"]
+  }
+}
+
+Table "countries" {
+  "id" INT [not null, default: `NEXTVAL('countries_seq')`]
+  "iso" CHAR(2) [not null]
+  "name" VARCHAR(80) [not null]
+  "upper_name" VARCHAR(80) [not null]
+  "iso3" CHAR(3)
+  "num_code" SMALLINT
+  "phone_code" INT [not null]
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "shipping_zones" {
+  "id" SERIAL [not null, increment]
+  "name" VARCHAR(255) [not null]
+  "display_name" VARCHAR(255) [not null]
+  "active" BOOLEAN [default: false]
+  "free_shipping" BOOLEAN [default: false]
+  "rate_type" VARCHAR(64) [check: `rate_type IN ('price', 'weight')`]
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "shipping_country_zones" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "shipping_zone_id" INTEGER [not null]
+  "country_id" INTEGER [not null]
+
+  Indexes {
+    id [pk]
+    shipping_zone_id [name: "idx_shipping_zone_id_shipping_country_zones"]
+    country_id [name: "idx_country_id_shipping_country_zones"]
+  }
+}
+
+Table "shipping_rates" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "shipping_zone_id" INTEGER [not null]
+  "weight_unit" VARCHAR(10) [check: `weight_unit IN ('g', 'kg')`]
+  "min_value" NUMERIC [not null, default: 0]
+  "max_value" NUMERIC
+  "no_max" BOOLEAN [default: true]
+  "price" NUMERIC [not null, default: 0]
+
+  Checks {
+    `max_value > min_value OR no_max IS TRUE`
+  }
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "order_statuses" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "status_name" VARCHAR(255) [not null]
+  "color" VARCHAR(50) [not null]
+  "privacy" VARCHAR(10) [not null, check: `privacy IN ('public', 'private')`, default: 'private']
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "orders" {
+  "id" VARCHAR(50) [not null]
+  "coupon_id" UUID
+  "customer_id" UUID
+  "order_status_id" UUID
+  "order_approved_at" TIMESTAMPTZ
+  "order_delivered_carrier_date" TIMESTAMPTZ
+  "order_delivered_customer_date" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+    customer_id [name: "idx_order_customer_id"]
+  }
+}
+
+Table "order_items" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "product_id" UUID
+  "order_id" VARCHAR(50)
+  "price" NUMERIC [not null]
+  "quantity" INTEGER [not null]
+
+  Indexes {
+    id [pk]
+    product_id [name: "idx_product_id_order_item"]
+    order_id [name: "idx_order_id_order_item"]
+  }
+}
+
+Table "sells" {
+  "id" SERIAL [not null, increment]
+  "product_id" UUID [unique]
+  "price" NUMERIC [not null]
+  "quantity" INTEGER [not null]
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "slideshows" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "title" VARCHAR(80)
+  "destination_url" TEXT
+  "image" TEXT [not null]
+  "placeholder" TEXT [not null]
+  "description" VARCHAR(160)
+  "btn_label" VARCHAR(50)
+  "display_order" INTEGER [not null]
+  "published" BOOLEAN [default: false]
+  "clicks" INTEGER [not null, default: 0]
+  "styles" JSONB
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+    published [name: "idx_slideshows_publish"]
+  }
+}
+
+Table "notifications" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "account_id" UUID
+  "title" VARCHAR(100)
+  "content" TEXT
+  "seen" BOOLEAN
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "receive_time" TIMESTAMPTZ
+  "notification_expiry_date" DATE
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "cards" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "customer_id" UUID
+
+  Indexes {
+    id [pk]
+    customer_id [name: "idx_customer_id_card"]
+  }
+}
+
+Table "card_items" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "card_id" UUID
+  "product_id" UUID
+  "quantity" INTEGER [default: 1]
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "tags" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "tag_name" VARCHAR(255) [not null]
+  "icon" TEXT
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "product_tags" {
+  "tag_id" UUID [not null]
+  "product_id" UUID [not null]
+
+  Indexes {
+    (tag_id, product_id) [pk]
+  }
+}
+
+Table "suppliers" {
+  "id" UUID [not null, default: `uuid_generate_v4()`]
+  "supplier_name" VARCHAR(255) [not null]
+  "company" VARCHAR(255)
+  "phone_number" VARCHAR(255)
+  "address_line1" TEXT [not null]
+  "address_line2" TEXT
+  "country_id" INTEGER [not null]
+  "city" VARCHAR(255)
+  "note" TEXT
+  "created_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `NOW()`]
+  "created_by" UUID
+  "updated_by" UUID
+
+  Indexes {
+    id [pk]
+  }
+}
+
+Table "product_suppliers" {
+  "product_id" UUID [not null]
+  "supplier_id" UUID [not null]
+
+  Indexes {
+    (product_id, supplier_id) [pk]
+    (product_id, supplier_id) [name: "idx_product_supplier"]
+  }
+}
+
+Ref:"roles"."id" ?<? "staff_accounts"."role_id" [delete: set null]
+
+Ref:"staff_accounts"."id" ?<? "staff_accounts"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "staff_accounts"."updated_by"
+
+Ref:"categories"."id" ?<? "categories"."parent_id" [delete: set null]
+
+Ref:"staff_accounts"."id" ?<? "categories"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "categories"."updated_by"
+
+Ref:"staff_accounts"."id" ?<? "products"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "products"."updated_by"
+
+Ref:"products"."id" <? "product_categories"."product_id"
+
+Ref:"categories"."id" <? "product_categories"."category_id"
+
+Ref:"products"."id" ?<? "product_shipping_info"."product_id" [delete: set null]
+
+Ref:"products"."id" ?<? "gallery"."product_id"
+
+Ref:"staff_accounts"."id" ?<? "attributes"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "attributes"."updated_by"
+
+Ref:"attributes"."id" <? "attribute_values"."attribute_id"
+
+Ref:"products"."id" <? "product_attributes"."product_id"
+
+Ref:"attributes"."id" <? "product_attributes"."attribute_id"
+
+Ref:"product_attributes"."id" <? "product_attribute_values"."product_attribute_id"
+
+Ref:"attribute_values"."id" <? "product_attribute_values"."attribute_value_id"
+
+Ref:"gallery"."id" ?<? "variant_options"."image_id" [delete: set null]
+
+Ref:"products"."id" <? "variant_options"."product_id"
+
+Ref:"products"."id" <? "variants"."product_id"
+
+Ref:"variant_options"."id" <? "variants"."variant_option_id"
+
+Ref:"variants"."id" <? "variant_values"."variant_id"
+
+Ref:"product_attribute_values"."id" <? "variant_values"."product_attribute_value_id"
+
+Ref:"customers"."id" ?<? "customer_addresses"."customer_id"
+
+Ref:"staff_accounts"."id" ?<? "coupons"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "coupons"."updated_by"
+
+Ref:"products"."id" <? "product_coupons"."product_id"
+
+Ref:"coupons"."id" <? "product_coupons"."coupon_id"
+
+Ref:"staff_accounts"."id" ?<? "shipping_zones"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "shipping_zones"."updated_by"
+
+Ref:"shipping_zones"."id" <? "shipping_country_zones"."shipping_zone_id"
+
+Ref:"countries"."id" <? "shipping_country_zones"."country_id"
+
+Ref:"shipping_zones"."id" <? "shipping_rates"."shipping_zone_id"
+
+Ref:"staff_accounts"."id" ?<? "order_statuses"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "order_statuses"."updated_by"
+
+Ref:"coupons"."id" ?<? "orders"."coupon_id" [delete: set null]
+
+Ref:"customers"."id" ?<? "orders"."customer_id"
+
+Ref:"order_statuses"."id" ?<? "orders"."order_status_id" [delete: set null]
+
+Ref:"staff_accounts"."id" ?<? "orders"."updated_by"
+
+Ref:"products"."id" ?<? "order_items"."product_id"
+
+Ref:"orders"."id" ?<? "order_items"."order_id"
+
+Ref:"products"."id" ?<? "sells"."product_id"
+
+Ref:"staff_accounts"."id" ?<? "slideshows"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "slideshows"."updated_by"
+
+Ref:"staff_accounts"."id" ?<? "notifications"."account_id"
+
+Ref:"customers"."id" ?<? "cards"."customer_id"
+
+Ref:"cards"."id" ?<? "card_items"."card_id"
+
+Ref:"products"."id" ?<? "card_items"."product_id"
+
+Ref:"staff_accounts"."id" ?<? "tags"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "tags"."updated_by"
+
+Ref:"tags"."id" <? "product_tags"."tag_id"
+
+Ref:"products"."id" <? "product_tags"."product_id"
+
+Ref:"countries"."id" <? "suppliers"."country_id"
+
+Ref:"staff_accounts"."id" ?<? "suppliers"."created_by"
+
+Ref:"staff_accounts"."id" ?<? "suppliers"."updated_by"
+
+Ref:"products"."id" <? "product_suppliers"."product_id"
+
+Ref:"suppliers"."id" <? "product_suppliers"."supplier_id"

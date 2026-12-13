@@ -1,0 +1,224 @@
+// Adapted to DBML from https://github.com/pthom/northwind_psql/blob/cd0ef28d66369fbe177778e604e4be0f153c9e5c/northwind.sql
+// Source license: MS-PL
+//
+// (The northwind database originates from microsoft : http://northwinddatabase.codeplex.com/license)
+//
+// # Microsoft Public License (Ms-PL)
+// Microsoft Public License (Ms-PL)
+//
+// This license governs use of the accompanying software. If you use the software, you accept this license.
+// If you do not accept the license, do not use the software.
+//
+// 1. Definitions
+//
+// The terms "reproduce," "reproduction," "derivative works," and "distribution" have the same meaning
+// here as under U.S. copyright law.
+//
+// A "contribution" is the original software, or any additions or changes to the software.
+//
+// A "contributor" is any person that distributes its contribution under this license.
+//
+// "Licensed patents" are a contributor's patent claims that read directly on its contribution.
+//
+// 2. Grant of Rights
+//
+// (A) Copyright Grant- Subject to the terms of this license, including the license conditions and limitations in section 3,
+// each contributor grants you a non-exclusive, worldwide, royalty-free copyright license to reproduce its contribution,
+// prepare derivative works of its contribution, and distribute its contribution or any derivative works that you create.
+//
+//
+// (B) Patent Grant- Subject to the terms of this license, including the license conditions and limitations in section 3, each
+// contributor grants you a non-exclusive, worldwide, royalty-free license under its licensed patents to make, have made, use,
+// sell, offer for sale, import, and/or otherwise dispose of its contribution in the software or derivative works of the
+// contribution in the software.
+//
+// 3. Conditions and Limitations
+//
+// (A) No Trademark License- This license does not grant you rights to use any contributors' name, logo, or trademarks.
+//
+// (B) If you bring a patent claim against any contributor over patents that you claim are infringed by the software, your
+// patent license from such contributor to the software ends automatically.
+//
+// (C) If you distribute any portion of the software, you must retain all copyright, patent, trademark, and attribution notices
+// that are present in the software.
+//
+// (D) If you distribute any portion of the software in source code form, you may do so only under this license by including a
+// complete copy of this license with your distribution. If you distribute any portion of the software in compiled or object
+// code form, you may only do so under a license that complies with this license.
+//
+// (E) The software is licensed "as-is." You bear the risk of using it. The contributors give no express warranties, guarantees
+// or conditions. You may have additional consumer rights under your local laws which this license cannot change. To the extent
+// permitted under your local laws, the contributors exclude the implied warranties of merchantability, fitness for a
+// particular purpose and non-infringement.
+
+Table "categories" {
+  "category_id" smallint [pk, not null]
+  "category_name" "character varying(15)" [not null]
+  "description" text
+  "picture" bytea
+}
+
+Table "customer_customer_demo" {
+  "customer_id" "character varying(5)" [not null]
+  "customer_type_id" "character varying(5)" [not null]
+
+  Indexes {
+    (customer_id, customer_type_id) [pk, name: "pk_customer_customer_demo"]
+  }
+}
+
+Table "customer_demographics" {
+  "customer_type_id" "character varying(5)" [pk, not null]
+  "customer_desc" text
+}
+
+Table "customers" {
+  "customer_id" "character varying(5)" [pk, not null]
+  "company_name" "character varying(40)" [not null]
+  "contact_name" "character varying(30)"
+  "contact_title" "character varying(30)"
+  "address" "character varying(60)"
+  "city" "character varying(15)"
+  "region" "character varying(15)"
+  "postal_code" "character varying(10)"
+  "country" "character varying(15)"
+  "phone" "character varying(24)"
+  "fax" "character varying(24)"
+}
+
+Table "employees" {
+  "employee_id" smallint [pk, not null]
+  "last_name" "character varying(20)" [not null]
+  "first_name" "character varying(10)" [not null]
+  "title" "character varying(30)"
+  "title_of_courtesy" "character varying(25)"
+  "birth_date" date
+  "hire_date" date
+  "address" "character varying(60)"
+  "city" "character varying(15)"
+  "region" "character varying(15)"
+  "postal_code" "character varying(10)"
+  "country" "character varying(15)"
+  "home_phone" "character varying(24)"
+  "extension" "character varying(4)"
+  "photo" bytea
+  "notes" text
+  "reports_to" smallint
+  "photo_path" "character varying(255)"
+}
+
+Table "employee_territories" {
+  "employee_id" smallint [not null]
+  "territory_id" "character varying(20)" [not null]
+
+  Indexes {
+    (employee_id, territory_id) [pk, name: "pk_employee_territories"]
+  }
+}
+
+Table "order_details" {
+  "order_id" smallint [not null]
+  "product_id" smallint [not null]
+  "unit_price" real [not null]
+  "quantity" smallint [not null]
+  "discount" real [not null]
+
+  Indexes {
+    (order_id, product_id) [pk, name: "pk_order_details"]
+  }
+}
+
+Table "orders" {
+  "order_id" smallint [pk, not null]
+  "customer_id" "character varying(5)"
+  "employee_id" smallint
+  "order_date" date
+  "required_date" date
+  "shipped_date" date
+  "ship_via" smallint
+  "freight" real
+  "ship_name" "character varying(40)"
+  "ship_address" "character varying(60)"
+  "ship_city" "character varying(15)"
+  "ship_region" "character varying(15)"
+  "ship_postal_code" "character varying(10)"
+  "ship_country" "character varying(15)"
+}
+
+Table "products" {
+  "product_id" smallint [pk, not null]
+  "product_name" "character varying(40)" [not null]
+  "supplier_id" smallint
+  "category_id" smallint
+  "quantity_per_unit" "character varying(20)"
+  "unit_price" real
+  "units_in_stock" smallint
+  "units_on_order" smallint
+  "reorder_level" smallint
+  "discontinued" integer [not null]
+}
+
+Table "region" {
+  "region_id" smallint [pk, not null]
+  "region_description" "character varying(60)" [not null]
+}
+
+Table "shippers" {
+  "shipper_id" smallint [pk, not null]
+  "company_name" "character varying(40)" [not null]
+  "phone" "character varying(24)"
+}
+
+Table "suppliers" {
+  "supplier_id" smallint [pk, not null]
+  "company_name" "character varying(40)" [not null]
+  "contact_name" "character varying(30)"
+  "contact_title" "character varying(30)"
+  "address" "character varying(60)"
+  "city" "character varying(15)"
+  "region" "character varying(15)"
+  "postal_code" "character varying(10)"
+  "country" "character varying(15)"
+  "phone" "character varying(24)"
+  "fax" "character varying(24)"
+  "homepage" text
+}
+
+Table "territories" {
+  "territory_id" "character varying(20)" [pk, not null]
+  "territory_description" "character varying(60)" [not null]
+  "region_id" smallint [not null]
+}
+
+Table "us_states" {
+  "state_id" smallint [pk, not null]
+  "state_name" "character varying(100)"
+  "state_abbr" "character varying(2)"
+  "state_region" "character varying(50)"
+}
+
+Ref "fk_orders_customers":"customers"."customer_id" ?<? "orders"."customer_id"
+
+Ref "fk_orders_employees":"employees"."employee_id" ?<? "orders"."employee_id"
+
+Ref "fk_orders_shippers":"shippers"."shipper_id" ?<? "orders"."ship_via"
+
+Ref "fk_order_details_products":"products"."product_id" <? "order_details"."product_id"
+
+Ref "fk_order_details_orders":"orders"."order_id" <? "order_details"."order_id"
+
+Ref "fk_products_categories":"categories"."category_id" ?<? "products"."category_id"
+
+Ref "fk_products_suppliers":"suppliers"."supplier_id" ?<? "products"."supplier_id"
+
+Ref "fk_territories_region":"region"."region_id" <? "territories"."region_id"
+
+Ref "fk_employee_territories_territories":"territories"."territory_id" <? "employee_territories"."territory_id"
+
+Ref "fk_employee_territories_employees":"employees"."employee_id" <? "employee_territories"."employee_id"
+
+Ref "fk_customer_customer_demo_customer_demographics":"customer_demographics"."customer_type_id" <? "customer_customer_demo"."customer_type_id"
+
+Ref "fk_customer_customer_demo_customers":"customers"."customer_id" <? "customer_customer_demo"."customer_id"
+
+Ref "fk_employees_employees":"employees"."employee_id" ?<? "employees"."reports_to"

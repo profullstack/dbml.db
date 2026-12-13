@@ -1,0 +1,72 @@
+[
+  {
+    "id": "ecommerce",
+    "name": "E-commerce",
+    "description": "Storefront with product variants, inventory, suppliers, customer accounts, orders, discounts and shipping.",
+    "topic": "Commerce",
+    "engine": "PostgreSQL",
+    "dialect": "postgres",
+    "tags": ["ecommerce", "online shop", "retail", "checkout", "catalog", "payments", "fulfillment"],
+    "repo": "larbisahli/e-commerce-database-schema",
+    "revision": "43c8fea87e35f49043089d0326c3a771e1222b68",
+    "file": "init.sql",
+    "license": "MIT",
+    "licenseFile": "LICENSE"
+  },
+  {
+    "id": "northwind",
+    "name": "Northwind",
+    "description": "A wholesale food business with inventory, suppliers, customer orders, employees and shipping territories.",
+    "topic": "Commerce",
+    "engine": "PostgreSQL",
+    "dialect": "postgres",
+    "tags": ["retail", "sales", "warehouse", "logistics", "orders"],
+    "repo": "pthom/northwind_psql",
+    "revision": "cd0ef28d66369fbe177778e604e4be0f153c9e5c",
+    "file": "northwind.sql",
+    "license": "MS-PL",
+    "licenseFile": "LICENSE"
+  },
+  {
+    "id": "chinook",
+    "name": "Chinook music store",
+    "description": "Digital music store with artists, albums, tracks, playlists, customers and invoices.",
+    "topic": "Media",
+    "engine": "PostgreSQL",
+    "dialect": "postgres",
+    "tags": ["music", "commerce", "e-commerce", "sales", "billing", "playlist"],
+    "repo": "lerocha/chinook-database",
+    "revision": "7f67772503d71ba90f19283c38e93923addb43fa",
+    "file": "ChinookDatabase/DataSources/Chinook_PostgreSql.sql",
+    "license": "MIT",
+    "licenseFile": "LICENSE.md"
+  },
+  {
+    "id": "pagila",
+    "name": "Pagila video rental",
+    "description": "Video rental business with films, actors, stores, inventory, customers and payments.",
+    "topic": "Media",
+    "engine": "PostgreSQL",
+    "dialect": "postgres",
+    "tags": ["Sakila", "movies", "retail", "stock", "entertainment"],
+    "repo": "devrimgunduz/pagila",
+    "revision": "fef9675714cfba1756df4719b5e36075a7ddf90e",
+    "file": "pagila-schema.sql",
+    "license": "PostgreSQL",
+    "licenseFile": "LICENSE.txt"
+  },
+  {
+    "id": "sports-events",
+    "name": "University sports events",
+    "description": "A multi-sport competition with universities, athletes, coaches, events and results.",
+    "topic": "Sports",
+    "engine": "MySQL",
+    "dialect": "mysql",
+    "tags": ["education", "tournaments", "teams", "athletics", "olympics"],
+    "repo": "TurnGui/sportorg-database",
+    "revision": "abafe17c72c801dae90d342f4aa0db26bdd714d2",
+    "file": "Code/projetosql.sql",
+    "license": "MIT",
+    "licenseFile": "LICENSE"
+  }
+]

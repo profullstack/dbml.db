@@ -220,6 +220,16 @@ diagnostics and parser views, and adds three tabs backed by this server:
 **Diagram** (`/api/v1/diagram`), **c0mpute dbadmin** (the DBA agent: it
 applies the change you ask for to the file and to the attached database) and **MCP** (connect config and the live tool list).
 
+Open **Schemas** in the playground or choose **New → Browse schema library**.
+Search and filter by topic or database engine, then preview the diagram, table
+structure or DBML. Import opens an editable copy in a new project file.
+
+The library combines starter templates with schema snapshots from public
+repositories. Each imported snapshot carries its source and license. The
+catalog and previews are served by `GET /api/v1/schema-library` and
+`GET /api/v1/schema-library/:id`. To refresh the checked-in snapshots after
+updating their pinned sources, run `node scripts/sync-schema-library.mjs`.
+
 ```sh
 cd playground && npm ci && VITE_DBML_API=https://dbml.db.pit.world npx vite  # dev on :3001
 cd playground && npx vite build                                              # served by src/app.js

@@ -1,0 +1,386 @@
+// Adapted to DBML from https://github.com/devrimgunduz/pagila/blob/fef9675714cfba1756df4719b5e36075a7ddf90e/pagila-schema.sql
+// Source license: PostgreSQL
+//
+// # Licence
+//
+// Copyright (c) Devrim Gündüz <devrim@gunduz.org>
+//
+//  Permission is hereby granted, free of charge, to any person obtaining a copy
+//  of this software and associated documentation files (the "Software"), to deal
+//  in the Software without restriction, including without limitation the rights
+//  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//  copies of the Software, and to permit persons to whom the Software is
+//  furnished to do so, subject to the following conditions:
+//
+//  The above copyright notice and this permission notice shall be included in
+//  all copies or substantial portions of the Software.
+//
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+//  THE SOFTWARE.
+
+Enum "mpaa_rating" {
+  "G"
+  "PG"
+  "PG-13"
+  "R"
+  "NC-17"
+}
+
+Table "customer" {
+  "customer_id" integer [pk, not null, default: `nextval('public.customer_customer_id_seq'::regclass)`]
+  "store_id" integer [not null]
+  "first_name" text [not null]
+  "last_name" text [not null]
+  "email" text
+  "address_id" integer [not null]
+  "activebool" boolean [not null, default: true]
+  "create_date" date [not null, default: `CURRENT_DATE`]
+  "last_update" timestamp [default: `now()`]
+  "active" integer
+
+  Indexes {
+    address_id [type: btree, name: "idx_fk_address_id"]
+    store_id [type: btree, name: "idx_fk_store_id"]
+    last_name [type: btree, name: "idx_last_name"]
+  }
+}
+
+Table "actor" {
+  "actor_id" integer [pk, not null, default: `nextval('public.actor_actor_id_seq'::regclass)`]
+  "first_name" text [not null]
+  "last_name" text [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    last_name [type: btree, name: "idx_actor_last_name"]
+  }
+}
+
+Table "category" {
+  "category_id" integer [pk, not null, default: `nextval('public.category_category_id_seq'::regclass)`]
+  "name" text [not null]
+  "last_update" timestamp [not null, default: `now()`]
+}
+
+Table "film" {
+  "film_id" integer [pk, not null, default: `nextval('public.film_film_id_seq'::regclass)`]
+  "title" text [not null]
+  "description" text
+  "release_year" public.year
+  "language_id" integer [not null]
+  "original_language_id" integer
+  "rental_duration" smallint [not null, default: 3]
+  "rental_rate" numeric(4,2) [not null, default: 4.99]
+  "length" smallint
+  "replacement_cost" numeric(5,2) [not null, default: 19.99]
+  "rating" mpaa_rating [default: `'G'::public.mpaa_rating`]
+  "last_update" timestamp [not null, default: `now()`]
+  "special_features" "text[]"
+  "fulltext" tsvector [not null]
+
+  Indexes {
+    fulltext [type: gist, name: "film_fulltext_idx"]
+    language_id [type: btree, name: "idx_fk_language_id"]
+    original_language_id [type: btree, name: "idx_fk_original_language_id"]
+    title [type: btree, name: "idx_title"]
+  }
+}
+
+Table "film_actor" {
+  "actor_id" integer [not null]
+  "film_id" integer [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    (actor_id, film_id) [pk, name: "film_actor_pkey"]
+    film_id [type: btree, name: "idx_fk_film_id"]
+  }
+}
+
+Table "film_category" {
+  "film_id" integer [not null]
+  "category_id" integer [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    (film_id, category_id) [pk, name: "film_category_pkey"]
+  }
+}
+
+Table "address" {
+  "address_id" integer [pk, not null, default: `nextval('public.address_address_id_seq'::regclass)`]
+  "address" text [not null]
+  "address2" text
+  "district" text [not null]
+  "city_id" integer [not null]
+  "postal_code" text
+  "phone" text [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    city_id [type: btree, name: "idx_fk_city_id"]
+  }
+}
+
+Table "city" {
+  "city_id" integer [pk, not null, default: `nextval('public.city_city_id_seq'::regclass)`]
+  "city" text [not null]
+  "country_id" integer [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    country_id [type: btree, name: "idx_fk_country_id"]
+  }
+}
+
+Table "country" {
+  "country_id" integer [pk, not null, default: `nextval('public.country_country_id_seq'::regclass)`]
+  "country" text [not null]
+  "last_update" timestamp [not null, default: `now()`]
+}
+
+Table "inventory" {
+  "inventory_id" integer [pk, not null, default: `nextval('public.inventory_inventory_id_seq'::regclass)`]
+  "film_id" integer [not null]
+  "store_id" integer [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    (store_id, film_id) [type: btree, name: "idx_store_id_film_id"]
+  }
+}
+
+Table "language" {
+  "language_id" integer [pk, not null, default: `nextval('public.language_language_id_seq'::regclass)`]
+  "name" character(20) [not null]
+  "last_update" timestamp [not null, default: `now()`]
+}
+
+Table "payment" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    (payment_date, payment_id) [pk]
+  }
+}
+
+Table "payment_p2022_01" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    customer_id [type: btree, name: "idx_fk_payment_p2022_01_customer_id"]
+    staff_id [type: btree, name: "idx_fk_payment_p2022_01_staff_id"]
+    customer_id [type: btree, name: "payment_p2022_01_customer_id_idx"]
+  }
+}
+
+Table "payment_p2022_02" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    customer_id [type: btree, name: "idx_fk_payment_p2022_02_customer_id"]
+    staff_id [type: btree, name: "idx_fk_payment_p2022_02_staff_id"]
+    customer_id [type: btree, name: "payment_p2022_02_customer_id_idx"]
+  }
+}
+
+Table "payment_p2022_03" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    customer_id [type: btree, name: "idx_fk_payment_p2022_03_customer_id"]
+    staff_id [type: btree, name: "idx_fk_payment_p2022_03_staff_id"]
+    customer_id [type: btree, name: "payment_p2022_03_customer_id_idx"]
+  }
+}
+
+Table "payment_p2022_04" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    customer_id [type: btree, name: "idx_fk_payment_p2022_04_customer_id"]
+    staff_id [type: btree, name: "idx_fk_payment_p2022_04_staff_id"]
+    customer_id [type: btree, name: "payment_p2022_04_customer_id_idx"]
+  }
+}
+
+Table "payment_p2022_05" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    customer_id [type: btree, name: "idx_fk_payment_p2022_05_customer_id"]
+    staff_id [type: btree, name: "idx_fk_payment_p2022_05_staff_id"]
+    customer_id [type: btree, name: "payment_p2022_05_customer_id_idx"]
+  }
+}
+
+Table "payment_p2022_06" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+
+  Indexes {
+    customer_id [type: btree, name: "idx_fk_payment_p2022_06_customer_id"]
+    staff_id [type: btree, name: "idx_fk_payment_p2022_06_staff_id"]
+    customer_id [type: btree, name: "payment_p2022_06_customer_id_idx"]
+  }
+}
+
+Table "payment_p2022_07" {
+  "payment_id" integer [not null, default: `nextval('public.payment_payment_id_seq'::regclass)`]
+  "customer_id" integer [not null]
+  "staff_id" integer [not null]
+  "rental_id" integer [not null]
+  "amount" numeric(5,2) [not null]
+  "payment_date" timestamp [not null]
+}
+
+Table "rental" {
+  "rental_id" integer [pk, not null, default: `nextval('public.rental_rental_id_seq'::regclass)`]
+  "rental_date" timestamp [not null]
+  "inventory_id" integer [not null]
+  "customer_id" integer [not null]
+  "return_date" timestamp
+  "staff_id" integer [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    inventory_id [type: btree, name: "idx_fk_inventory_id"]
+    (rental_date, inventory_id, customer_id) [type: btree, unique, name: "idx_unq_rental_rental_date_inventory_id_customer_id"]
+  }
+}
+
+Table "staff" {
+  "staff_id" integer [pk, not null, default: `nextval('public.staff_staff_id_seq'::regclass)`]
+  "first_name" text [not null]
+  "last_name" text [not null]
+  "address_id" integer [not null]
+  "email" text
+  "store_id" integer [not null]
+  "active" boolean [not null, default: true]
+  "username" text [not null]
+  "password" text
+  "last_update" timestamp [not null, default: `now()`]
+  "picture" bytea
+}
+
+Table "store" {
+  "store_id" integer [pk, not null, default: `nextval('public.store_store_id_seq'::regclass)`]
+  "manager_staff_id" integer [not null]
+  "address_id" integer [not null]
+  "last_update" timestamp [not null, default: `now()`]
+
+  Indexes {
+    manager_staff_id [type: btree, unique, name: "idx_unq_manager_staff_id"]
+  }
+}
+
+Ref "address_city_id_fkey":"city"."city_id" <? "address"."city_id" [update: cascade, delete: restrict]
+
+Ref "city_country_id_fkey":"country"."country_id" <? "city"."country_id" [update: cascade, delete: restrict]
+
+Ref "customer_address_id_fkey":"address"."address_id" <? "customer"."address_id" [update: cascade, delete: restrict]
+
+Ref "customer_store_id_fkey":"store"."store_id" <? "customer"."store_id" [update: cascade, delete: restrict]
+
+Ref "film_actor_actor_id_fkey":"actor"."actor_id" <? "film_actor"."actor_id" [update: cascade, delete: restrict]
+
+Ref "film_actor_film_id_fkey":"film"."film_id" <? "film_actor"."film_id" [update: cascade, delete: restrict]
+
+Ref "film_category_category_id_fkey":"category"."category_id" <? "film_category"."category_id" [update: cascade, delete: restrict]
+
+Ref "film_category_film_id_fkey":"film"."film_id" <? "film_category"."film_id" [update: cascade, delete: restrict]
+
+Ref "film_language_id_fkey":"language"."language_id" <? "film"."language_id" [update: cascade, delete: restrict]
+
+Ref "film_original_language_id_fkey":"language"."language_id" ?<? "film"."original_language_id" [update: cascade, delete: restrict]
+
+Ref "inventory_film_id_fkey":"film"."film_id" <? "inventory"."film_id" [update: cascade, delete: restrict]
+
+Ref "inventory_store_id_fkey":"store"."store_id" <? "inventory"."store_id" [update: cascade, delete: restrict]
+
+Ref "payment_p2022_01_customer_id_fkey":"customer"."customer_id" <? "payment_p2022_01"."customer_id"
+
+Ref "payment_p2022_01_rental_id_fkey":"rental"."rental_id" <? "payment_p2022_01"."rental_id"
+
+Ref "payment_p2022_01_staff_id_fkey":"staff"."staff_id" <? "payment_p2022_01"."staff_id"
+
+Ref "payment_p2022_02_customer_id_fkey":"customer"."customer_id" <? "payment_p2022_02"."customer_id"
+
+Ref "payment_p2022_02_rental_id_fkey":"rental"."rental_id" <? "payment_p2022_02"."rental_id"
+
+Ref "payment_p2022_02_staff_id_fkey":"staff"."staff_id" <? "payment_p2022_02"."staff_id"
+
+Ref "payment_p2022_03_customer_id_fkey":"customer"."customer_id" <? "payment_p2022_03"."customer_id"
+
+Ref "payment_p2022_03_rental_id_fkey":"rental"."rental_id" <? "payment_p2022_03"."rental_id"
+
+Ref "payment_p2022_03_staff_id_fkey":"staff"."staff_id" <? "payment_p2022_03"."staff_id"
+
+Ref "payment_p2022_04_customer_id_fkey":"customer"."customer_id" <? "payment_p2022_04"."customer_id"
+
+Ref "payment_p2022_04_rental_id_fkey":"rental"."rental_id" <? "payment_p2022_04"."rental_id"
+
+Ref "payment_p2022_04_staff_id_fkey":"staff"."staff_id" <? "payment_p2022_04"."staff_id"
+
+Ref "payment_p2022_05_customer_id_fkey":"customer"."customer_id" <? "payment_p2022_05"."customer_id"
+
+Ref "payment_p2022_05_rental_id_fkey":"rental"."rental_id" <? "payment_p2022_05"."rental_id"
+
+Ref "payment_p2022_05_staff_id_fkey":"staff"."staff_id" <? "payment_p2022_05"."staff_id"
+
+Ref "payment_p2022_06_customer_id_fkey":"customer"."customer_id" <? "payment_p2022_06"."customer_id"
+
+Ref "payment_p2022_06_rental_id_fkey":"rental"."rental_id" <? "payment_p2022_06"."rental_id"
+
+Ref "payment_p2022_06_staff_id_fkey":"staff"."staff_id" <? "payment_p2022_06"."staff_id"
+
+Ref "rental_customer_id_fkey":"customer"."customer_id" <? "rental"."customer_id" [update: cascade, delete: restrict]
+
+Ref "rental_inventory_id_fkey":"inventory"."inventory_id" <? "rental"."inventory_id" [update: cascade, delete: restrict]
+
+Ref "rental_staff_id_fkey":"staff"."staff_id" <? "rental"."staff_id" [update: cascade, delete: restrict]
+
+Ref "staff_address_id_fkey":"address"."address_id" <? "staff"."address_id" [update: cascade, delete: restrict]
+
+Ref "staff_store_id_fkey":"store"."store_id" <? "staff"."store_id"
+
+Ref "store_address_id_fkey":"address"."address_id" <? "store"."address_id" [update: cascade, delete: restrict]
