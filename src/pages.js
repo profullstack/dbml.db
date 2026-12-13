@@ -321,7 +321,7 @@ export async function homePage() {
 <p class="lede"><strong>SQL, document and vector databases.</strong> Model Postgres tables, MongoDB collections and vector indexes (pgvector, Qdrant, Pinecone) in one schema with DBML-X: plain DBML plus <code>Metadata Table t { kind: 'collection' | 'vector' }</code>. <a href="/playground/">Open the editor</a> and pick New, or read the <a href="/api/v1/syntax">cheat sheet</a>.</p>
 <p class="lede">Build, validate, review and convert database schemas written in <a href="https://dbml.dbdiagram.io/docs">DBML</a>. One HTTP API, an MCP server at <code>/mcp</code> and a CLI, so an agent can model a schema, get errors with line and column, fix what the review finds, and ship SQL for Postgres, MySQL, SQL Server or Oracle. Free, no account.</p>
 
-<p><a class="askbig" href="/playground/?tab=diagram">Open visual editor</a> <a href="/playground/?tab=reference">DBML syntax reference</a> · <a href="#dba">Ask the DBA agent</a></p>
+<p><a class="askbig" href="/playground/?tab=diagram">Open visual editor</a> <a href="/playground/?library=1">Browse schemas</a> · <a href="/playground/?tab=reference">DBML syntax reference</a> · <a href="#dba">Ask the DBA agent</a></p>
 <p class="lede">A DBA as a service: an AI agent that answers database questions in plain words, grounded in an exact check of your schema (the same review engine as the API), so table names, findings and SQL are real. Pay as you go: ${h(priceText())} a question from a prepaid balance, no subscription. Agents can ask it too, over the API and MCP.</p>
 
 <div class="cards">
@@ -410,6 +410,8 @@ ${endpoint('POST', '/api/v1/sql-to-dbml', `<code>{sql, dialect}</code> ${SQL_IMP
 ${endpoint('POST', '/api/v1/export', '<code>{dbml, target}</code> postgres | mysql | mssql | oracle | mongodb | pgvector | qdrant | pinecone', '<code>{ok, target, kind, filename, content}</code>')}
 ${endpoint('POST', '/api/v1/diagram', '<code>{dbml}</code>', '<code>{valid, errors, tables, refs, svg}</code>')}
 ${endpoint('GET', '/api/v1/examples', '', '<code>{sql, document, vector}</code> starter schemas')}
+${endpoint('GET', '/api/v1/schema-library', '', '<code>{schemas}</code> catalog metadata, counts and sources')}
+${endpoint('GET', '/api/v1/schema-library/:id', '', 'DBML, ER diagram and table structure for a catalog schema')}
 ${endpoint('POST', '/api/v1/convert', '<code>{from, to, input}</code>, one side <code>dbml</code>', '<code>{ok, sql | dbml}</code>')}
 ${endpoint('GET', '/api/v1/rules', '', 'review rules')}
 ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}

@@ -1,0 +1,140 @@
+// Adapted to DBML from https://github.com/TurnGui/sportorg-database/blob/abafe17c72c801dae90d342f4aa0db26bdd714d2/Code/projetosql.sql
+// Source license: MIT
+//
+// MIT License
+//
+// Copyright (c) 2024 TurnGui
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+Table "Morada" {
+  "IdMorada" INT [pk, increment]
+  "Rua" VARCHAR(45) [not null]
+  "NrPorta" INT
+  "CodPostal" VARCHAR(45) [not null]
+}
+
+Table "Universidade" {
+  "IdUniversidade" INT [pk, increment]
+  "NomeUniversidade" VARCHAR(45) [not null]
+  "Contacto" VARCHAR(20) [not null]
+  "Pais" VARCHAR(50) [not null]
+  "IdMorada" INT [not null]
+}
+
+Table "Atleta" {
+  "IdAtleta" INT [pk, increment]
+  "NomeAtleta" VARCHAR(75) [not null]
+  "Email" VARCHAR(75) [not null]
+  "Contacto" VARCHAR(20) [not null]
+  "Genero" VARCHAR(20) [not null]
+  "Data_Nascimento" DATE [not null]
+  "Nacionalidade" VARCHAR(50) [not null]
+  "IdUniversidade" INT [not null]
+  "IdMorada" INT [not null]
+}
+
+Table "Evento" {
+  "IdEvento" INT [pk, increment]
+  "NomeEvento" VARCHAR(45) [not null]
+  "Local" VARCHAR(60) [not null]
+  "Data_Hora" DATETIME [not null]
+}
+
+Table "Staff" {
+  "IdStaff" INT [pk, increment]
+  "NomeStaff" VARCHAR(45) [not null]
+  "Horario" VARCHAR(60) [not null]
+  "Tipo" VARCHAR(20) [not null]
+  "Contacto" VARCHAR(20) [not null]
+  "Email" VARCHAR(75)
+}
+
+Table "Modalidade" {
+  "IdModalidade" INT [pk, increment]
+  "NomeModalidade" VARCHAR(45) [not null]
+  "Descricao" VARCHAR(100) [not null]
+  "Genero" VARCHAR(20) [not null]
+  "Regras" VARCHAR(100) [not null]
+}
+
+Table "Treinador" {
+  "IdTreinador" INT [pk, increment]
+  "NomeTreinador" VARCHAR(45) [not null]
+  "Contacto" VARCHAR(20) [not null]
+  "Email" VARCHAR(75) [not null]
+}
+
+Table "Atleta_Evento" {
+  "IdAtleta" INT
+  "IdEvento" INT
+
+  Indexes {
+    (IdAtleta, IdEvento) [pk]
+  }
+}
+
+Table "Evento_Staff" {
+  "IdEvento" INT
+  "IdStaff" INT
+
+  Indexes {
+    (IdEvento, IdStaff) [pk]
+  }
+}
+
+Table "Atleta_Modalidade" {
+  "IdAtleta" INT
+  "IdModalidade" INT
+
+  Indexes {
+    (IdAtleta, IdModalidade) [pk]
+  }
+}
+
+Table "Modalidade_Treinador" {
+  "IdModalidade" INT
+  "IdTreinador" INT
+
+  Indexes {
+    (IdModalidade, IdTreinador) [pk]
+  }
+}
+
+Ref:"Morada"."IdMorada" <? "Universidade"."IdMorada"
+
+Ref:"Universidade"."IdUniversidade" <? "Atleta"."IdUniversidade"
+
+Ref:"Morada"."IdMorada" <? "Atleta"."IdMorada"
+
+Ref:"Atleta"."IdAtleta" ?<? "Atleta_Evento"."IdAtleta"
+
+Ref:"Evento"."IdEvento" ?<? "Atleta_Evento"."IdEvento"
+
+Ref:"Evento"."IdEvento" ?<? "Evento_Staff"."IdEvento"
+
+Ref:"Staff"."IdStaff" ?<? "Evento_Staff"."IdStaff"
+
+Ref:"Atleta"."IdAtleta" ?<? "Atleta_Modalidade"."IdAtleta"
+
+Ref:"Modalidade"."IdModalidade" ?<? "Atleta_Modalidade"."IdModalidade"
+
+Ref:"Modalidade"."IdModalidade" ?<? "Modalidade_Treinador"."IdModalidade"
+
+Ref:"Treinador"."IdTreinador" ?<? "Modalidade_Treinador"."IdTreinador"

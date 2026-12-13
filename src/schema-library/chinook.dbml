@@ -1,0 +1,188 @@
+// Adapted to DBML from https://github.com/lerocha/chinook-database/blob/7f67772503d71ba90f19283c38e93923addb43fa/ChinookDatabase/DataSources/Chinook_PostgreSql.sql
+// Source license: MIT
+//
+// Chinook Database
+// --------------------------------------
+// Copyright (c) 2008-2024 Luis Rocha
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+// to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Table "album" {
+  "album_id" INT [not null]
+  "title" VARCHAR(160) [not null]
+  "artist_id" INT [not null]
+
+  Indexes {
+    album_id [pk, name: "album_pkey"]
+    artist_id [name: "album_artist_id_idx"]
+  }
+}
+
+Table "artist" {
+  "artist_id" INT [not null]
+  "name" VARCHAR(120)
+
+  Indexes {
+    artist_id [pk, name: "artist_pkey"]
+  }
+}
+
+Table "customer" {
+  "customer_id" INT [not null]
+  "first_name" VARCHAR(40) [not null]
+  "last_name" VARCHAR(20) [not null]
+  "company" VARCHAR(80)
+  "address" VARCHAR(70)
+  "city" VARCHAR(40)
+  "state" VARCHAR(40)
+  "country" VARCHAR(40)
+  "postal_code" VARCHAR(10)
+  "phone" VARCHAR(24)
+  "fax" VARCHAR(24)
+  "email" VARCHAR(60) [not null]
+  "support_rep_id" INT
+
+  Indexes {
+    customer_id [pk, name: "customer_pkey"]
+    support_rep_id [name: "customer_support_rep_id_idx"]
+  }
+}
+
+Table "employee" {
+  "employee_id" INT [not null]
+  "last_name" VARCHAR(20) [not null]
+  "first_name" VARCHAR(20) [not null]
+  "title" VARCHAR(30)
+  "reports_to" INT
+  "birth_date" TIMESTAMP
+  "hire_date" TIMESTAMP
+  "address" VARCHAR(70)
+  "city" VARCHAR(40)
+  "state" VARCHAR(40)
+  "country" VARCHAR(40)
+  "postal_code" VARCHAR(10)
+  "phone" VARCHAR(24)
+  "fax" VARCHAR(24)
+  "email" VARCHAR(60)
+
+  Indexes {
+    employee_id [pk, name: "employee_pkey"]
+    reports_to [name: "employee_reports_to_idx"]
+  }
+}
+
+Table "genre" {
+  "genre_id" INT [not null]
+  "name" VARCHAR(120)
+
+  Indexes {
+    genre_id [pk, name: "genre_pkey"]
+  }
+}
+
+Table "invoice" {
+  "invoice_id" INT [not null]
+  "customer_id" INT [not null]
+  "invoice_date" TIMESTAMP [not null]
+  "billing_address" VARCHAR(70)
+  "billing_city" VARCHAR(40)
+  "billing_state" VARCHAR(40)
+  "billing_country" VARCHAR(40)
+  "billing_postal_code" VARCHAR(10)
+  "total" NUMERIC(10,2) [not null]
+
+  Indexes {
+    invoice_id [pk, name: "invoice_pkey"]
+    customer_id [name: "invoice_customer_id_idx"]
+  }
+}
+
+Table "invoice_line" {
+  "invoice_line_id" INT [not null]
+  "invoice_id" INT [not null]
+  "track_id" INT [not null]
+  "unit_price" NUMERIC(10,2) [not null]
+  "quantity" INT [not null]
+
+  Indexes {
+    invoice_line_id [pk, name: "invoice_line_pkey"]
+    invoice_id [name: "invoice_line_invoice_id_idx"]
+    track_id [name: "invoice_line_track_id_idx"]
+  }
+}
+
+Table "media_type" {
+  "media_type_id" INT [not null]
+  "name" VARCHAR(120)
+
+  Indexes {
+    media_type_id [pk, name: "media_type_pkey"]
+  }
+}
+
+Table "playlist" {
+  "playlist_id" INT [not null]
+  "name" VARCHAR(120)
+
+  Indexes {
+    playlist_id [pk, name: "playlist_pkey"]
+  }
+}
+
+Table "playlist_track" {
+  "playlist_id" INT [not null]
+  "track_id" INT [not null]
+
+  Indexes {
+    (playlist_id, track_id) [pk, name: "playlist_track_pkey"]
+    playlist_id [name: "playlist_track_playlist_id_idx"]
+    track_id [name: "playlist_track_track_id_idx"]
+  }
+}
+
+Table "track" {
+  "track_id" INT [not null]
+  "name" VARCHAR(200) [not null]
+  "album_id" INT
+  "media_type_id" INT [not null]
+  "genre_id" INT
+  "composer" VARCHAR(220)
+  "milliseconds" INT [not null]
+  "bytes" INT
+  "unit_price" NUMERIC(10,2) [not null]
+
+  Indexes {
+    track_id [pk, name: "track_pkey"]
+    album_id [name: "track_album_id_idx"]
+    genre_id [name: "track_genre_id_idx"]
+    media_type_id [name: "track_media_type_id_idx"]
+  }
+}
+
+Ref "album_artist_id_fkey":"artist"."artist_id" <? "album"."artist_id" [update: no action, delete: no action]
+
+Ref "customer_support_rep_id_fkey":"employee"."employee_id" ?<? "customer"."support_rep_id" [update: no action, delete: no action]
+
+Ref "employee_reports_to_fkey":"employee"."employee_id" ?<? "employee"."reports_to" [update: no action, delete: no action]
+
+Ref "invoice_customer_id_fkey":"customer"."customer_id" <? "invoice"."customer_id" [update: no action, delete: no action]
+
+Ref "invoice_line_invoice_id_fkey":"invoice"."invoice_id" <? "invoice_line"."invoice_id" [update: no action, delete: no action]
+
+Ref "invoice_line_track_id_fkey":"track"."track_id" <? "invoice_line"."track_id" [update: no action, delete: no action]
+
+Ref "playlist_track_playlist_id_fkey":"playlist"."playlist_id" <? "playlist_track"."playlist_id" [update: no action, delete: no action]
+
+Ref "playlist_track_track_id_fkey":"track"."track_id" <? "playlist_track"."track_id" [update: no action, delete: no action]
+
+Ref "track_album_id_fkey":"album"."album_id" ?<? "track"."album_id" [update: no action, delete: no action]
+
+Ref "track_genre_id_fkey":"genre"."genre_id" ?<? "track"."genre_id" [update: no action, delete: no action]
+
+Ref "track_media_type_id_fkey":"media_type"."media_type_id" <? "track"."media_type_id" [update: no action, delete: no action]

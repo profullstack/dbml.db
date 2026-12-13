@@ -63,6 +63,31 @@ export interface Example {
 /** Starter schemas for SQL, document and vector databases (GET /api/v1/examples). */
 export const getExamples = () => json<Record<string, Example>>('/api/v1/examples');
 
+export interface LibrarySchema {
+  id: string;
+  name: string;
+  description: string;
+  topic: string;
+  engine: string;
+  tags: string[];
+  filename: string;
+  tableCount: number;
+  relationshipCount: number;
+  tableNames: string[];
+  source?: { name: string; url: string; license: string; licenseUrl: string };
+}
+
+export interface LibrarySchemaDetail extends LibrarySchema {
+  dbml: string;
+  svg: string;
+  tables: { name: string; columns: { name: string; type: string; pk: boolean }[] }[];
+}
+
+export const getSchemaLibrary = (signal?: AbortSignal) =>
+  json<{ schemas: LibrarySchema[] }>('/api/v1/schema-library', { signal });
+export const getLibrarySchema = (id: string, signal?: AbortSignal) =>
+  json<LibrarySchemaDetail>(`/api/v1/schema-library/${encodeURIComponent(id)}`, { signal });
+
 export interface Account {
   id: string; name: string; coinpay?: boolean; balance_cents: number; price_cents: number; free_left?: number; free_per_day?: number;
 }
