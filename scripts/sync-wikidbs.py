@@ -1,10 +1,12 @@
-"""Convert the WikiDBs 10k schema metadata to a compressed DBML catalog."""
+"""Convert the WikiDBs 10k schema metadata to a read-only DBML catalog."""
 
 import gzip
 import hashlib
 import json
 import re
+import sqlite3
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from pathlib import Path
 ARCHIVE_MD5 = '71ebb739508f1a54b79c2112687d5d83'
 SOURCE_URL = 'https://zenodo.org/records/8227452'
 LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/'
-OUTPUT = Path(__file__).resolve().parents[1] / 'src/schema-library/wikidbs.json.gz'
+OUTPUT = Path(__file__).resolve().parents[1] / 'src/schema-library/wikidbs.sqlite'
 TYPES = {'quantity': 'decimal', 'time': 'timestamp', 'globe-coordinate': 'text'}
 
 
@@ -79,8 +81,35 @@ def main(archive):
                 records.append(convert(json.loads(source.read(member)), member))
 
     records.sort(key=lambda record: (record['name'].casefold(), record['id']))
-    payload = json.dumps(records, ensure_ascii=False, separators=(',', ':')).encode()
-    OUTPUT.write_bytes(gzip.compress(payload, mtime=0))
+    temporary = OUTPUT.with_suffix('.sqlite.tmp')
+    temporary.unlink(missing_ok=True)
+    db = sqlite3.connect(temporary)
+    try:
+        with db:
+            db.executescript('''
+                CREATE TABLE schemas (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, tags TEXT NOT NULL,
+                    tableNames TEXT NOT NULL, relationshipCount INTEGER NOT NULL,
+                    searchable TEXT NOT NULL
+                );
+                CREATE TABLE documents (id TEXT PRIMARY KEY, dbml BLOB NOT NULL);
+            ''')
+            for record in records:
+                text = ' '.join([record['name'], *record['tags'], *record['tableNames']])
+                words = f'{text} ' + re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', text)
+                words = unicodedata.normalize('NFKD', words).lower()
+                searchable = re.sub(r'[\W_]+', ' ', ''.join(
+                    char for char in words if not unicodedata.category(char).startswith('M')
+                )).strip()
+                db.execute('INSERT INTO schemas VALUES (?, ?, ?, ?, ?, ?)', (
+                    record['id'], record['name'], json.dumps(record['tags']),
+                    json.dumps(record['tableNames'], ensure_ascii=False), record['relationshipCount'], searchable,
+                ))
+                dbml = gzip.compress(record['dbml'].encode(), mtime=0)
+                db.execute('INSERT INTO documents VALUES (?, ?)', (record['id'], dbml))
+    finally:
+        db.close()
+    temporary.replace(OUTPUT)
     print(f'Wrote {len(records):,} WikiDBs schemas to {OUTPUT}')
 
 

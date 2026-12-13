@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { parse } from './dbml.js';
 import { renderSvg } from './diagram.js';
@@ -106,16 +108,41 @@ function publicSchema(source) {
   };
 }
 
-const wikiSource = {
-  name: 'WikiDBs 10k by Liane Vogel and Carsten Binnig',
-  url: 'https://zenodo.org/records/8227452',
-  license: 'CC BY 4.0',
-  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+const wikiMetadata = {
+  topic: 'Wikidata',
+  engine: 'SQL',
+  description: 'Relational schema derived from Wikidata.',
+  source: {
+    name: 'WikiDBs 10k by Liane Vogel and Carsten Binnig',
+    url: 'https://zenodo.org/records/8227452',
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  },
 };
 
 function searchWords(text) {
   return text.normalize('NFKD').replace(/\p{M}/gu, '')
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+const wikiSearchWords = searchWords(`${wikiMetadata.topic} ${wikiMetadata.engine} ${wikiMetadata.description} ${wikiMetadata.source.name}`);
+const wikiColumns = 'id, name, tags, tableNames, relationshipCount';
+let wikiDb;
+function wikiCatalog() {
+  if (!wikiDb) {
+    const path = fileURLToPath(new URL('./schema-library/wikidbs.sqlite', import.meta.url));
+    const db = new DatabaseSync(path, { readOnly: true });
+    wikiDb = { db, size: db.prepare('SELECT count(*) AS size FROM schemas').get().size };
+  }
+  return wikiDb;
+}
+
+function wikiSchema({ tableNames, tags, ...record }) {
+  const tables = JSON.parse(tableNames);
+  return {
+    ...record, ...wikiMetadata, tags: JSON.parse(tags),
+    filename: `${record.id}.dbml`, tableNames: tables, tableCount: tables.length,
+  };
 }
 
 let library;
@@ -136,20 +163,10 @@ function catalog() {
       model,
     };
   });
-  const archive = readFileSync(new URL('./schema-library/wikidbs.json.gz', import.meta.url));
-  const wiki = JSON.parse(gunzipSync(archive)).map(({ dbml, ...schema }) => ({
-    dbml,
-    schema: {
-      ...schema, topic: 'Wikidata', engine: 'SQL', source: wikiSource,
-      description: 'Relational schema derived from Wikidata.',
-      filename: `${schema.id}.dbml`, tableCount: schema.tableNames.length,
-    },
-  }));
-  const entries = [...curated, ...wiki];
   const byId = new Map();
-  const topics = new Set();
-  const engines = new Set();
-  for (const entry of entries) {
+  const topics = new Set([wikiMetadata.topic]);
+  const engines = new Set([wikiMetadata.engine]);
+  for (const entry of curated) {
     const { schema } = entry;
     byId.set(schema.id, entry);
     topics.add(schema.topic);
@@ -160,7 +177,7 @@ function catalog() {
     ].join(' ');
     entry.searchable = searchWords(`${text} ${text.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}`);
   }
-  library = { entries, byId, topics: [...topics].sort(), engines: [...engines].sort() };
+  library = { entries: curated, byId, topics: [...topics].sort(), engines: [...engines].sort() };
   return library;
 }
 
@@ -171,19 +188,38 @@ export function listLibrarySchemas({ q = '', topic = '', engine = '', page = '1'
     return (!topic || schema.topic === topic) && (!engine || schema.engine === engine) &&
       terms.every((term) => searchable.includes(term));
   });
+  const { db, size } = wikiCatalog();
+  const includeWiki = (!topic || topic === wikiMetadata.topic) && (!engine || engine === wikiMetadata.engine);
+  const wikiTerms = terms.filter((term) => !wikiSearchWords.includes(term));
+  const where = wikiTerms.length ? `WHERE ${wikiTerms.map(() => 'instr(searchable, ?) > 0').join(' AND ')}` : '';
+  const wikiTotal = includeWiki ? (where ? db.prepare(`SELECT count(*) AS size FROM schemas ${where}`).get(...wikiTerms).size : size) : 0;
+  const total = matches.length + wikiTotal;
   const pageSize = 24;
   const requestedPage = Number(page);
-  const lastPage = Math.max(1, Math.ceil(matches.length / pageSize));
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(Math.max(1, requestedPage), lastPage) : 1;
   const offset = (currentPage - 1) * pageSize;
+  const schemas = matches.slice(offset, offset + pageSize).map(({ schema }) => schema);
+  if (wikiTotal && schemas.length < pageSize) {
+    const rows = db.prepare(`SELECT ${wikiColumns} FROM schemas ${where} ORDER BY rowid LIMIT ? OFFSET ?`)
+      .all(...wikiTerms, pageSize - schemas.length, Math.max(0, offset - matches.length));
+    schemas.push(...rows.map(wikiSchema));
+  }
   return {
-    schemas: matches.slice(offset, offset + pageSize).map(({ schema }) => schema),
-    total: matches.length, catalogSize: entries.length, page: currentPage, pageSize, topics, engines,
+    schemas, total, catalogSize: entries.length + size, page: currentPage, pageSize, topics, engines,
   };
 }
 
+function wikiEntry(id) {
+  const { db } = wikiCatalog();
+  const row = db.prepare(`SELECT ${wikiColumns}, dbml FROM schemas JOIN documents USING (id) WHERE id = ?`).get(id);
+  if (!row) return null;
+  const { dbml, ...metadata } = row;
+  return { schema: wikiSchema(metadata), dbml: gunzipSync(dbml).toString('utf8') };
+}
+
 export function librarySchema(id) {
-  const entry = catalog().byId.get(id);
+  const entry = id.startsWith('wikidbs-') ? wikiEntry(id) : catalog().byId.get(id);
   if (!entry) return null;
   const { schema, dbml } = entry;
   const model = entry.model ?? parse(dbml).model;
