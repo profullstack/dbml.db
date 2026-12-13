@@ -1,12 +1,20 @@
 <!-- dbml.db addition: ER diagram of the file open in the editor (POST /api/v1/diagram). -->
 <template>
   <div class="h-full flex flex-col">
-    <div class="flex items-center gap-2 px-3 py-1.5 border-b border-gray-200 text-xs text-gray-600">
+    <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-gray-200 text-xs text-gray-600">
       <span
         class="flex-1"
         aria-live="polite"
-      >{{ info }}</span>
+      >{{ editing ? 'Click a table, column, or relationship to edit. Drag between column dots to connect.' : info }}</span>
       <button
+        class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50 whitespace-nowrap"
+        :aria-pressed="editing"
+        @click="editing = !editing"
+      >
+        {{ editing ? 'Done editing' : 'Edit diagram' }}
+      </button>
+      <button
+        v-if="!editing"
         class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50"
         :class="fit ? 'bg-gray-100' : ''"
         @click="fit = !fit"
@@ -14,6 +22,7 @@
         {{ fit ? 'Full size' : 'Fit' }}
       </button>
       <button
+        v-if="!editing"
         class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50 disabled:opacity-50"
         :disabled="!svg"
         @click="save"
@@ -21,7 +30,9 @@
         Download SVG
       </button>
     </div>
+    <DiagramEditor v-if="editing" />
     <div
+      v-else
       class="flex-1 overflow-auto p-3 dg"
       :class="fit ? 'fit' : ''"
     >
@@ -41,12 +52,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue';
+import { defineAsyncComponent, ref, watch, onBeforeUnmount } from 'vue';
 import { debounce } from 'lodash-es';
 import { useProjectStore } from '@/stores/projectStore';
 import { diagram } from '@/services/dbmldb';
 
 const project = useProjectStore();
+const DiagramEditor = defineAsyncComponent(() => import('./diagram/DiagramEditor.vue'));
+const editing = ref(false);
 const svg = ref('');
 const info = ref('');
 const message = ref('Drawing...');
@@ -54,6 +67,7 @@ const fit = ref(true);
 let seq = 0;
 
 async function draw () {
+  if (editing.value) return;
   const mine = ++seq;
   try {
     const r = await diagram(project.currentContent);
@@ -73,6 +87,11 @@ async function draw () {
 const later = debounce(draw, 700);
 watch(() => project.currentContent, later);
 watch(() => project.currentFile, () => { svg.value = ''; draw(); });
+watch(editing, () => {
+  ++seq;
+  later.cancel();
+  if (!editing.value) draw();
+});
 draw();
 onBeforeUnmount(() => later.cancel());
 

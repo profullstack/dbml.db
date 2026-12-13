@@ -35,7 +35,7 @@ export default defineConfig({
           groups: [
             { name: 'monaco', test: /node_modules[\\/]monaco-editor/, maxSize: 3_000_000 },
             { name: 'dbml', test: /node_modules[\\/]@dbml/, maxSize: 3_000_000 },
-            { name: 'vendor', test: /node_modules/, maxSize: 3_000_000 },
+            { name: 'vendor', test: /node_modules/, maxSize: 3_000_000, entriesAware: true },
           ],
         },
       },
