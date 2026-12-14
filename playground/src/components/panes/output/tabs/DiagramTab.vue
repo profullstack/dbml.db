@@ -14,6 +14,21 @@
       >
         {{ editing ? 'Done editing' : 'Edit diagram' }}
       </button>
+      <label
+        v-if="!editing"
+        class="inline-flex items-center gap-1"
+        title="Which columns each table shows. Keys: primary keys, foreign keys and unique columns. Auto: all columns up to 12, keys beyond that."
+      >
+        Columns
+        <select
+          v-model="columns"
+          class="px-1 py-1 rounded border border-gray-300 bg-transparent cursor-pointer"
+        >
+          <option value="all">All</option>
+          <option value="auto">Auto</option>
+          <option value="keys">Keys</option>
+        </select>
+      </label>
       <button
         v-if="!editing"
         class="px-2 py-1 rounded border border-gray-300 cursor-pointer hover:bg-gray-50"
@@ -55,7 +70,9 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, ref, watch, onBeforeUnmount } from 'vue';
+import {
+  defineAsyncComponent, ref, watch, onBeforeUnmount,
+} from 'vue';
 import { debounce } from 'lodash-es';
 import { useProjectStore } from '@/stores/projectStore';
 import { diagram } from '@/services/dbmldb';
@@ -77,12 +94,15 @@ watch(preview, (canvas, _, onCleanup) => {
   onCleanup(() => { binding.dispose(); pan = undefined; });
 }, { flush: 'post' });
 let seq = 0;
+const COLUMN_KEY = 'dbmldb.diagramColumns';
+const columns = ref(localStorage.getItem(COLUMN_KEY) || 'all');
+watch(columns, (v) => { localStorage.setItem(COLUMN_KEY, v); draw(); });
 
 async function draw () {
   if (editing.value) return;
   const mine = ++seq;
   try {
-    const r = await diagram(project.currentContent);
+    const r = await diagram(project.currentContent, columns.value);
     if (mine !== seq) return;
     if (!r.valid) {
       const e = r.errors[0];
@@ -91,7 +111,8 @@ async function draw () {
       return;
     }
     svg.value = r.svg || '';
-    info.value = `${project.currentFile}: ${r.tables} tables, ${r.refs} relationships`;
+    const extra = [r.groups ? `${r.groups} groups` : '', r.notes ? `${r.notes} notes` : ''].filter(Boolean).join(', ');
+    info.value = `${project.currentFile}: ${r.tables} tables, ${r.refs} relationships${extra ? `, ${extra}` : ''}. Hover a column for its note, default and enum values.`;
   } catch (e) {
     if (mine === seq) info.value = `Could not draw: ${(e as Error).message}`;
   }
@@ -125,7 +146,7 @@ function save () {
 .dg {
   --dg-card: var(--pf-color-surface); --dg-fg: var(--pf-color-ink); --dg-mute: var(--pf-color-ink-muted);
   --dg-head: var(--pf-color-primary); --dg-head-fg: var(--pf-color-on-primary); --dg-line: var(--pf-color-info);
-  --dg-border: var(--pf-color-border); --dg-zebra: var(--color-gray-50);
+  --dg-border: var(--pf-color-border); --dg-zebra: var(--color-gray-50); --dg-group: var(--pf-color-info);
   /* DBML-X kinds: light headers with dark text in both color schemes. */
   --dg-head-collection: color-mix(in oklab, var(--pf-color-accent) 75%, #fff); --dg-head-fg-collection: #1f1405;
   --dg-head-vector: color-mix(in oklab, var(--pf-color-info) 40%, #fff); --dg-head-fg-vector: #0b1a2a;

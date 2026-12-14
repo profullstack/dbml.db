@@ -1,5 +1,6 @@
 import { footerHtml } from '@profullstack/footer';
-import { RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS } from './dbml.js';
+import { EXPORT_TARGET_NAMES, RULES, SQL_EXPORT_DIALECTS, SQL_IMPORT_DIALECTS } from './dbml.js';
+import { WORKS_WITH } from './ecosystem.js';
 import { TOOL_NAMES } from './mcp.js';
 import { SYNTAX } from './syntax.js';
 import { VERSION } from './version.js';
@@ -410,8 +411,8 @@ ${endpoint('POST', '/api/v1/review', '<code>{dbml, rules?}</code>', '<code>{vali
 ${endpoint('POST', '/api/v1/format', '<code>{dbml}</code>', '<code>{ok, dbml}</code>')}
 ${endpoint('POST', '/api/v1/dbml-to-sql', `<code>{dbml, dialect}</code> ${SQL_EXPORT_DIALECTS.join(' | ')}`, '<code>{ok, dialect, sql}</code>')}
 ${endpoint('POST', '/api/v1/sql-to-dbml', `<code>{sql, dialect}</code> ${SQL_IMPORT_DIALECTS.join(' | ')}`, '<code>{ok, dialect, dbml}</code>')}
-${endpoint('POST', '/api/v1/export', '<code>{dbml, target}</code> postgres | mysql | mssql | oracle | mongodb | pgvector | qdrant | pinecone', '<code>{ok, target, kind, filename, content}</code>')}
-${endpoint('POST', '/api/v1/diagram', '<code>{dbml}</code>', '<code>{valid, errors, tables, refs, svg}</code>')}
+${endpoint('POST', '/api/v1/export', `<code>{dbml, target}</code> ${EXPORT_TARGET_NAMES.join(' | ')}`, '<code>{ok, target, kind, filename, content}</code>')}
+${endpoint('POST', '/api/v1/diagram', '<code>{dbml, columns?}</code> all | keys | auto', '<code>{valid, errors, tables, refs, groups, notes, svg}</code>')}
 ${endpoint('GET', '/api/v1/examples', '', '<code>{sql, document, vector}</code> starter schemas')}
 ${endpoint('GET', '/api/v1/schema-library', '', '<code>{schemas}</code> catalog metadata, counts and sources')}
 ${endpoint('GET', '/api/v1/schema-library/:id', '', 'DBML, ER diagram and table structure for a catalog schema')}
@@ -421,6 +422,17 @@ ${endpoint('GET', '/api/v1/syntax', '', 'DBML cheat sheet (text)')}
 </table></div>
 <p>An invalid schema answers <code>422</code> with <code>errors: [{message, line, column, end_line, end_column, code}]</code>. A bad request (missing field, unknown dialect) answers <code>400</code>.</p>
 <pre>curl -s ${h(SITE)}api/v1/dbml-to-sql?dialect=mysql --data-binary @schema.dbml -H 'content-type: text/plain'</pre>
+
+<h3 id="diagram">Diagrams</h3>
+<p>The SVG draws each <code>TableGroup</code> as a frame in its <code>color</code>, sticky notes (<code>Note name { '...' }</code>) as note cards, and table <code>headercolor</code>s. Hover a column for its note, default and enum values; a dot marks columns and tables that have a note. <code>columns: keys</code> shows only primary keys, foreign keys and unique columns, <code>auto</code> does that for tables wider than 12 columns, and relationships to a hidden column attach to the table header.</p>
+
+<h3 id="llm-docs">Schema docs for LLMs</h3>
+<p><code>target: markdown</code> turns a schema into one Markdown document an agent can read cold: an overview table, a Mermaid ER graph, every join written as SQL (<code>orders.user_id = users.id</code>), then each table with its columns, keys, defaults, enum values, indexes and what references it. <code>mermaid</code> gives just the <code>erDiagram</code>, <code>graph</code> gives nodes and edges as JSON. Same idea as <a href="https://github.com/verryp/dbmlgraph">dbmlgraph</a>, on the same API as everything else.</p>
+<pre>dbml docs schema.dbml > SCHEMA.md</pre>
+
+<h3 id="prisma">Import from Prisma</h3>
+<p><code>dialect: prisma</code> reads a <code>schema.prisma</code>: models become tables under their database names (<code>@@map</code>, <code>@map</code>), native types (<code>@db.VarChar(255)</code>) win over Prisma's, <code>@relation(fields, references)</code> becomes a ref with its <code>onDelete</code>, implicit many-to-many becomes <code>&lt;&gt;</code>, <code>@@id</code>/<code>@@unique</code>/<code>@@index</code> become indexes and <code>///</code> comments become notes.</p>
+<pre>dbml from-sql prisma/schema.prisma > schema.dbml    # .prisma picks the dialect</pre>
 
 <h2 id="dba">DBA agent (paid)</h2>
 <p>A plain-words answer to a database question, written by an AI model that is handed the engine's exact summary, findings and SQL first. ${h(priceText())} per answer from a prepaid balance; failures are free. Get a personal token at <a href="/ask">/ask</a> (the part of the link after <code>/ask/</code>), add money there, then:</p>
@@ -472,6 +484,10 @@ dbml validate schema.dbml
 dbml review schema.dbml            # exits 1 when there are errors
 dbml to-sql schema.dbml --dialect mysql > schema.sql
 dbml from-sql dump.sql --dialect postgres > schema.dbml
+dbml from-sql schema.prisma > schema.dbml
+dbml diagram schema.dbml --columns keys > schema.svg
+dbml docs schema.dbml > SCHEMA.md       # Markdown for people and LLMs
+dbml export schema.dbml --to mermaid
 dbml summary schema.dbml
 cat schema.dbml | dbml format -
 dbml mcp                           # MCP over stdio</pre>
@@ -488,6 +504,10 @@ ${RULES.map((r) => `<tr><td><code>${r.id}</code></td><td class="sev-${r.severity
 
 <h2 id="limits">Limits and pricing</h2>
 <p>Free: ${h(process.env.RATE_LIMIT_PER_MIN || 60)} requests a minute per caller. Over that, the answer is a <code>429</code>${process.env.COINPAY_X402_KEY ? ', or a <code>402</code> offering a $1 day pass (x402 USDC or CoinPay checkout)' : ''}.</p>
+
+<h2 id="works-with">Works with</h2>
+<p>Other DBML tools worth knowing. None of them are ours.</p>
+${WORKS_WITH.map((g) => `<h3>${h(g.group)}</h3>${g.blurb ? `<p>${h(g.blurb)}</p>` : ''}<ul>${g.items.map((i) => `<li><a href="${h(i.url)}" rel="noopener">${h(i.name)}</a>: ${h(i.what)}</li>`).join('')}</ul>`).join('\n')}
 
 <h2 id="credits">Credits</h2>
 <p>Parsing and SQL conversion use <a href="https://github.com/holistics/dbml">@dbml/core</a> by Holistics (Apache-2.0). DBML is their language; this is an independent service by <a href="https://profullstack.com/">Profullstack, Inc.</a> Source: <a href="https://github.com/profullstack/dbml.db">github.com/profullstack/dbml.db</a>.</p>

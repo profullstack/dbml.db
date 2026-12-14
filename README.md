@@ -19,11 +19,12 @@ deterministic.
 | Validate (errors with line/column) | `POST /api/v1/validate` | `validate_dbml` | `dbml validate` |
 | Parse to a JSON model | `POST /api/v1/parse` | `parse_dbml` | `dbml parse` |
 | Summary (counts, outline) | `POST /api/v1/summary` | `summarize_dbml` | `dbml summary` |
-| ER diagram (SVG) | `POST /api/v1/diagram` | `diagram_dbml` | `dbml diagram` |
+| ER diagram (SVG: TableGroup frames, sticky notes, header colors, hover notes; columns all/keys/auto) | `POST /api/v1/diagram` | `diagram_dbml` | `dbml diagram [--columns keys]` |
+| Schema docs for people and LLMs (Markdown + Mermaid ER graph + every join as SQL; also `mermaid`, `graph` JSON) | `POST /api/v1/export {target: markdown}` | `export_schema` | `dbml docs` |
 | Review (lint, score 0-100) | `POST /api/v1/review` | `review_dbml` | `dbml review`, `dbml watch` |
 | Canonical format | `POST /api/v1/format` | `format_dbml` | `dbml format` |
 | DBML to SQL (postgres, mysql, mssql, oracle) | `POST /api/v1/dbml-to-sql` | `dbml_to_sql` | `dbml to-sql` |
-| SQL to DBML (postgres, mysql, mssql, oracle, snowflake, schemarb, json) | `POST /api/v1/sql-to-dbml` | `sql_to_dbml` | `dbml from-sql` |
+| SQL to DBML (postgres, mysql, mssql, oracle, snowflake, Rails schema.rb, Prisma schema.prisma, json) | `POST /api/v1/sql-to-dbml` | `sql_to_dbml` | `dbml from-sql` |
 | Review rules | `GET /api/v1/rules` | `list_review_rules` | `dbml rules` |
 | DBML cheat sheet | `GET /api/v1/syntax` | `dbml_syntax` | `dbml syntax` |
 
@@ -171,6 +172,12 @@ their c0mpute account (no dbml.db fee).
 - Surfaces: `/databases` page, the editor's **Live DB** tab, `/api/v1/databases/*`,
   MCP tools (`list_databases` ... `destroy_database`), CLI `dbml db ...`.
 - Roadmap (MariaDB, the full suite): [docs/roadmap.md](docs/roadmap.md).
+
+## Works with
+
+`/docs#works-with` and `/llms.txt` link other DBML tools (editor plugins, ORM
+importers, parsers in other languages, dbmlgraph, dbml-renderer) from one list in
+`src/ecosystem.js`. Check the links still answer before adding to it.
 
 ## TODO
 

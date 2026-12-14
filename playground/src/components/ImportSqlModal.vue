@@ -90,6 +90,8 @@ const FORMATS = [
   { value: 'mssql', label: 'SQL Server' },
   { value: 'snowflake', label: 'Snowflake' },
   { value: 'oracle', label: 'Oracle' },
+  { value: 'prisma', label: 'Prisma' },
+  { value: 'schemarb', label: 'Rails schema.rb' },
 ] as const;
 
 type ImportFormat = typeof FORMATS[number]['value'];
@@ -112,7 +114,7 @@ async function doImport () {
   busy.value = true;
   try {
     const r = await sqlToDbml(sqlContent.value, selectedFormat.value);
-    if (!r.dbml) throw new Error(r.error || 'Import failed. Check that your SQL matches the selected format.');
+    if (!r.ok || !r.dbml) throw new Error(r.error || 'Import failed. Check that your SQL matches the selected format.');
     // Fixes the importer made (DBML [settings] in SQL, inline INDEX, ADD COLUMN) stay visible as comments.
     const notes = (r.warnings || []).map((w) => `// line ${w.line}: ${w.message}`);
     emit('import', notes.length ? `// Imported from ${selectedFormat.value} with fixes:\n${notes.join('\n')}\n\n${r.dbml}` : r.dbml);

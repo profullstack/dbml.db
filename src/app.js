@@ -10,6 +10,7 @@ import {
 } from './dbml.js';
 import { handleMcp, TOOL_NAMES } from './mcp.js';
 import { diagram } from './diagram.js';
+import { worksWithText } from './ecosystem.js';
 import { EXAMPLES } from './examples.js';
 import { librarySchema, listLibrarySchemas } from './schema-library.js';
 import { SYNTAX } from './syntax.js';
@@ -118,7 +119,7 @@ validateFn.always200 = true;
 
 app.post('/api/v1/validate', api('dbml', validateFn));
 app.post('/api/v1/parse', api('dbml', (t) => parse(t)));
-app.post('/api/v1/diagram', api('dbml', (t) => diagram(t)));
+app.post('/api/v1/diagram', api('dbml', (t, b) => diagram(t, { columns: b.columns })));
 app.post('/api/v1/export', api('dbml', (t, b) => exportSchema(t, b.target || b.to || 'postgres')));
 app.get('/api/v1/examples', (c) => c.json(EXAMPLES));
 app.get('/api/v1/schema-library', (c) => c.json(listLibrarySchemas(c.req.query())));
@@ -154,7 +155,7 @@ app.get('/api/v1', (c) => c.json({
     'GET /api/v1/examples': '{sql, document, vector, gis} starter schemas',
     'GET /api/v1/schema-library': 'Searchable catalog of public and starter schemas (q, topic, engine, page)',
     'GET /api/v1/schema-library/:id': 'DBML, table structure and ER diagram for a catalog schema',
-    'POST /api/v1/diagram': '{dbml} -> {valid, errors[], svg} (ER diagram as SVG)',
+    'POST /api/v1/diagram': '{dbml, columns?: all|keys|auto} -> {valid, errors[], svg} (ER diagram as SVG: TableGroups framed, sticky notes, hover notes)',
     'POST /api/v1/summary': '{dbml} -> {valid, summary}',
     'POST /api/v1/review': '{dbml, rules?} -> {valid, score, counts, findings[]}',
     'POST /api/v1/format': '{dbml} -> {ok, dbml}',
@@ -232,7 +233,7 @@ export function llmsTxt() {
 - Docs: ${SITE}docs
 - MCP (streamable HTTP): ${SITE}mcp  tools: ${TOOL_NAMES.join(', ')}
 - API index: ${SITE}api/v1
-- CLI: npm i -g @profullstack/dbml  (dbml validate|parse|summary|diagram|review|format|to-sql|from-sql|rules|syntax|mcp)
+- CLI: npm i -g @profullstack/dbml  (dbml validate|parse|summary|diagram|docs|review|format|to-sql|from-sql|export|rules|syntax|mcp)
 
 ## API (POST JSON, or a raw text body with ?dialect=)
 - /api/v1/validate {dbml} -> {valid, errors:[{message,line,column,end_line,end_column,code}]}
@@ -240,12 +241,13 @@ export function llmsTxt() {
 - /api/v1/export {dbml, target} -> {ok, target, kind, filename, content}; targets: ${EXPORT_TARGET_NAMES.join(', ')}
 - /api/v1/examples -> starter schemas for SQL, document and vector databases
 - DBML-X: document collections and vector indexes in plain DBML (Metadata Table t { kind: 'collection' | 'vector' }); cheat sheet at /api/v1/syntax
-- /api/v1/diagram {dbml} -> {valid, errors, svg}  (ER diagram: tables, columns, refs with cardinality)
+- /api/v1/diagram {dbml, columns?: all|keys|auto} -> {valid, errors, svg}  (ER diagram: tables, columns, refs with cardinality, TableGroups as colored frames, sticky notes, header colors; hover a column for its note, default and enum values)
+- Schema docs for LLMs: /api/v1/export {dbml, target: 'markdown'} -> one Markdown doc (overview, Mermaid ER graph, every join as SQL, each table's columns, indexes, enums, notes); target 'mermaid' = erDiagram source; target 'graph' = {nodes, edges[{from,to,join}]} JSON
 - /api/v1/summary {dbml} -> {valid, summary:{counts,tables,refs,enums,text}}
 - /api/v1/review {dbml, rules?} -> {valid, score, counts, findings:[{rule,severity,message,table,column,line}]}
 - /api/v1/format {dbml} -> {ok, dbml}
 - /api/v1/dbml-to-sql {dbml, dialect: ${SQL_EXPORT_DIALECTS.join('|')}} -> {ok, sql}
-- /api/v1/sql-to-dbml {sql, dialect: ${SQL_IMPORT_DIALECTS.join('|')}} -> {ok, dbml}
+- /api/v1/sql-to-dbml {sql, dialect: ${SQL_IMPORT_DIALECTS.join('|')}} -> {ok, dbml}  (prisma = a schema.prisma file; schemarb = Rails schema.rb)
 - /api/v1/convert {from, to, input}
 - GET /api/v1/rules, GET /api/v1/syntax
 
@@ -269,6 +271,9 @@ Sign in with c0mpute at ${SITE}databases; "Make an API token" there gives the Be
 
 ## Review rules
 ${RULES.map((r) => `- ${r.id} (${r.severity}): ${r.description}`).join('\n')}
+
+## Works with
+${worksWithText()}
 
 ## Credits
 Parsing and SQL conversion: @dbml/core by Holistics (Apache-2.0), https://github.com/holistics/dbml

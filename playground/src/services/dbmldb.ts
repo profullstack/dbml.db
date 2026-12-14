@@ -35,11 +35,18 @@ async function json<T> (path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export interface DiagramResult {
-  valid: boolean; errors: { message: string; line: number | null }[]; svg: string | null; tables?: number; refs?: number;
+  valid: boolean;
+  errors: { message: string; line: number | null }[];
+  svg: string | null;
+  tables?: number;
+  refs?: number;
+  groups?: number;
+  notes?: number;
 }
-export const diagram = (dbml: string) => json<DiagramResult>('/api/v1/diagram', {
+/** columns: 'all' | 'keys' (PK, FK, unique) | 'auto' (all up to 12, else keys). */
+export const diagram = (dbml: string, columns = 'all') => json<DiagramResult>('/api/v1/diagram', {
   method: 'POST',
-  body: JSON.stringify({ dbml }),
+  body: JSON.stringify({ dbml, columns }),
 });
 
 // Import/Export SQL go through the server so the browser never downloads
@@ -51,7 +58,7 @@ export const sqlToDbml = (sql: string, dialect: string) => json<{ ok?: boolean; 
 export interface ExportResult {
   ok: boolean; target: string; kind: string; filename: string | null; content: string | null; errors?: { message: string }[]; error?: string;
 }
-/** Any target: postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone (POST /api/v1/export). */
+/** Any target: postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone|markdown|mermaid|graph (POST /api/v1/export). */
 export const exportSchema = (dbml: string, target: string) => json<ExportResult>('/api/v1/export', {
   method: 'POST',
   body: JSON.stringify({ dbml, target }),
