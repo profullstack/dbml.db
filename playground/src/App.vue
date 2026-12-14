@@ -306,6 +306,12 @@ const EXPORT_GROUPS = [
       { value: 'qdrant', label: 'Qdrant' },
       { value: 'pinecone', label: 'Pinecone' },
     ] },
+  { label: 'Docs',
+    targets: [
+      { value: 'markdown', label: 'Markdown (for people and LLMs)' },
+      { value: 'mermaid', label: 'Mermaid ER diagram' },
+      { value: 'graph', label: 'Relationship graph (JSON)' },
+    ] },
 ];
 const KIND_SWATCH: Record<string, string> = {
   sql: 'var(--pf-color-primary)',

@@ -7,20 +7,23 @@
  */
 import { Parser, exporter, importer } from '@dbml/core';
 import { normalizeSql } from './sqlfix.js';
-import { EXPORT_TARGETS, KIND_RULES, SQL_ONLY_RULES, classify, kindFindings, tableKind } from './kinds.js';
+import { toGraph, toMarkdown, toMermaid } from './markdown.js';
+import { PrismaError, prismaToDbml } from './prisma.js';
+import { EXPORT_TARGETS as KIND_TARGETS, KIND_RULES, SQL_ONLY_RULES, classify, kindFindings, tableKind } from './kinds.js';
 
 export const MAX_INPUT_BYTES = 512 * 1024;
 
 /** Dialects DBML can be exported to. */
 export const SQL_EXPORT_DIALECTS = ['postgres', 'mysql', 'mssql', 'oracle'];
 /** Formats DBML can be imported from. */
-export const SQL_IMPORT_DIALECTS = ['postgres', 'mysql', 'mssql', 'oracle', 'snowflake', 'schemarb', 'json'];
+export const SQL_IMPORT_DIALECTS = ['postgres', 'mysql', 'mssql', 'oracle', 'snowflake', 'schemarb', 'prisma', 'json'];
 
 const DIALECT_ALIASES = {
   postgresql: 'postgres', pg: 'postgres', psql: 'postgres',
   mariadb: 'mysql',
   sqlserver: 'mssql', 'sql-server': 'mssql', tsql: 'mssql',
   rails: 'schemarb', 'schema.rb': 'schemarb',
+  'schema.prisma': 'prisma',
 };
 
 export class InputError extends Error {
@@ -117,6 +120,7 @@ function model(db) {
         schema: s.name,
         alias: t.alias || null,
         note: t.note || null,
+        header_color: t.headerColor || null,
         metadata: plainMetadata(t.metadata),
         ...pos(t.token),
         columns: t.fields.map((f) => ({
@@ -156,7 +160,12 @@ function model(db) {
       enums.push({ name: qualified(s.name, e.name), values: e.values.map((v) => v.name), ...pos(e.token) });
     }
     for (const g of s.tableGroups || []) {
-      groups.push({ name: g.name, tables: (g.tables || []).map((t) => qualified(t.schema?.name || s.name, t.name)) });
+      groups.push({
+        name: g.name,
+        tables: (g.tables || []).map((t) => qualified(t.schema?.name || s.name, t.name)),
+        color: g.color || null,
+        note: g.note || null,
+      });
     }
   }
   return {
@@ -165,6 +174,7 @@ function model(db) {
     refs,
     enums,
     table_groups: groups,
+    notes: (db.notes || []).map((n) => ({ name: n.name, content: n.content || '', color: n.color || null })),
   };
 }
 
@@ -268,13 +278,22 @@ export function toSql(dbml, dialect = 'postgres') {
 }
 
 /** True when text starts like DBML (after // comments), not SQL. */
+/** Docs targets: Markdown for people and LLMs, a Mermaid ER graph, the ref graph as JSON. */
+const DOC_TARGETS = {
+  markdown: { kind: 'docs', extension: 'md', run: (m) => toMarkdown(m) },
+  mermaid: { kind: 'docs', extension: 'mmd', run: (m) => toMermaid(m) },
+  graph: { kind: 'docs', extension: 'graph.json', run: (m) => JSON.stringify(toGraph(m), null, 2) + '\n' },
+};
+const EXPORT_TARGETS = { ...KIND_TARGETS, ...DOC_TARGETS };
+const TARGET_ALIASES = { mongo: 'mongodb', pg_vector: 'pgvector', md: 'markdown', docs: 'markdown', llm: 'markdown', mmd: 'mermaid', json_graph: 'graph' };
+
 /** Every export target: the SQL dialects plus DBML-X's document and vector targets. */
 export const EXPORT_TARGET_NAMES = [...SQL_EXPORT_DIALECTS, ...Object.keys(EXPORT_TARGETS)];
 
 /** DBML -> {ok, target, kind, filename, content}. SQL dialects go through toSql. */
 export function exportSchema(dbml, target = 'postgres') {
   const name = String(target || '').toLowerCase().trim();
-  const x = EXPORT_TARGETS[name] || EXPORT_TARGETS[{ mongo: 'mongodb', pg_vector: 'pgvector' }[name]];
+  const x = EXPORT_TARGETS[name] || EXPORT_TARGETS[TARGET_ALIASES[name]];
   if (!x) {
     const r = toSql(dbml, name);
     return { ok: r.ok, target: r.dialect, kind: 'table', filename: `schema.${r.dialect}.sql`, content: r.sql, errors: r.errors };
@@ -343,10 +362,27 @@ function importWithStubs(sql, d) {
   return { ok: false, err: null, errors: [{ message: 'Too many tables are referenced but never created.', line: null, column: null, severity: 'error' }], stubs };
 }
 
-/** SQL DDL (or schema.rb / JSON) -> DBML. */
+/** schema.prisma -> DBML, checked by the same parser as everything else. */
+function fromPrisma(src) {
+  let r;
+  try {
+    r = prismaToDbml(src);
+  } catch (err) {
+    if (err instanceof PrismaError) return { ok: false, dialect: 'prisma', dbml: null, errors: [{ message: err.message, line: err.line ?? null, column: null, severity: 'error' }] };
+    throw err;
+  }
+  const v = validate(r.dbml);
+  if (!v.valid) {
+    return { ok: false, dialect: 'prisma', dbml: r.dbml, errors: v.errors.map((e) => ({ ...e, message: `generated DBML: ${e.message}` })) };
+  }
+  return { ok: true, dialect: 'prisma', dbml: r.dbml, errors: [], stub_tables: [], ...(r.warnings.length ? { warnings: r.warnings } : {}) };
+}
+
+/** SQL DDL (or schema.rb / schema.prisma / JSON) -> DBML. */
 export function fromSql(sql, dialect = 'postgres') {
   const d = normalizeDialect(dialect, SQL_IMPORT_DIALECTS);
   checkInput(sql, 'sql');
+  if (d === 'prisma') return fromPrisma(sql);
   const done = (r, warnings = []) => {
     const notes = [...warnings];
     let dbml = r.dbml;

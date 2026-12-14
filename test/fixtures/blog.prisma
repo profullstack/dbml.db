@@ -1,0 +1,72 @@
+// A blog: users, profiles, posts, tags, comments.
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+/// Someone who can sign in.
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique @db.VarChar(255)
+  name      String?
+  role      Role      @default(USER)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  posts     Post[]
+  profile   Profile?
+  invitedBy User?     @relation("Invites", fields: [invitedById], references: [id])
+  invitedById Int?    @map("invited_by_id")
+  invitees  User[]    @relation("Invites")
+
+  @@map("users")
+}
+
+model Profile {
+  id     String @id @default(uuid()) @db.Uuid
+  bio    String @db.Text
+  userId Int    @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Post {
+  id        Int       @id @default(autoincrement())
+  slug      String
+  /// Shown in lists.
+  title     String
+  published Boolean   @default(false)
+  tags      String[]
+  authorId  Int       @map("author_id")
+  author    User      @relation(fields: [authorId], references: [id])
+  labels    Label[]
+  comments  Comment[]
+
+  @@unique([authorId, slug])
+  @@index([published, authorId], map: "posts_published_idx")
+  @@map("posts")
+}
+
+model Label {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  posts Post[]
+}
+
+model Comment {
+  postId Int
+  seq    Int
+  body   String
+  post   Post @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@id([postId, seq])
+}
+
+enum Role {
+  USER
+  ADMIN  @map("admin")
+}

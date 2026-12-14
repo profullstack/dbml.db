@@ -17,12 +17,14 @@ usage:
   dbml validate <file|->                 syntax + semantic errors with line:column
   dbml parse <file|->                    JSON model (tables, columns, refs, enums)
   dbml summary <file|->                  counts and a per-table outline
-  dbml diagram <file|-> > schema.svg     ER diagram as SVG
-  dbml export <file|-> --to <target>     postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone
+  dbml diagram <file|-> > schema.svg     ER diagram as SVG [--columns all|keys|auto]
+  dbml docs <file|-> > SCHEMA.md         Markdown docs for people and LLMs (Mermaid graph, joins)
+  dbml export <file|-> --to <target>     postgres|mysql|mssql|oracle|mongodb|pgvector|qdrant|pinecone|markdown|mermaid|graph
   dbml review <file|-> [--rules a,b]     deterministic schema review, score 0-100
   dbml format <file|->                   canonical DBML
   dbml to-sql <file|-> [--dialect postgres|mysql|mssql|oracle]
-  dbml from-sql <file|-> [--dialect postgres|mysql|mssql|oracle|snowflake|schemarb|json]
+  dbml from-sql <file|-> [--dialect postgres|mysql|mssql|oracle|snowflake|schemarb|prisma|json]
+                                         (.prisma and schema.rb files pick their dialect)
   dbml watch <file>                      re-review on every save (terminal view)
   dbml rules                             list the review rules
   dbml syntax                            DBML cheat sheet
@@ -274,7 +276,8 @@ async function main() {
       return 0;
     }
     case 'diagram': {
-      const r = await call('POST', '/api/v1/diagram', { dbml: await readSource(file) });
+      const columns = typeof flags.columns === 'string' ? flags.columns : undefined;
+      const r = await call('POST', '/api/v1/diagram', { dbml: await readSource(file), columns });
       if (!r.valid) return printErrors(r.errors, file), 1;
       if (json) console.log(JSON.stringify(r, null, 2));
       else process.stdout.write(r.svg + '\n');
@@ -316,15 +319,18 @@ async function main() {
       process.stdout.write(json ? JSON.stringify(r, null, 2) + '\n' : r.sql);
       return 0;
     }
+    case 'docs':
     case 'export': {
-      const to = typeof flags.to === 'string' ? flags.to : dialect;
+      const to = cmd === 'docs' ? 'markdown' : typeof flags.to === 'string' ? flags.to : dialect;
       const r = await call('POST', '/api/v1/export', { dbml: await readSource(file), target: to });
       if (!r.ok) return printErrors(r.errors, file), 1;
       process.stdout.write(json ? JSON.stringify(r, null, 2) + '\n' : r.content);
       return 0;
     }
     case 'from-sql': {
-      const r = await call('POST', '/api/v1/sql-to-dbml', { sql: await readSource(file), dialect });
+      const guessed = typeof flags.dialect === 'string' ? dialect
+        : /\.prisma$/i.test(file || '') ? 'prisma' : /schema\.rb$/i.test(file || '') ? 'schemarb' : dialect;
+      const r = await call('POST', '/api/v1/sql-to-dbml', { sql: await readSource(file), dialect: guessed });
       if (!r.ok) {
         printErrors(r.errors, file);
         if (r.hint) console.error(`hint: that file looks like DBML, not SQL. Use: dbml to-sql ${file || '-'}`);

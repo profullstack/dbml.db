@@ -76,9 +76,12 @@ export function buildMcpServer({ token = null } = {}) {
   }, run(({ dbml }) => parse(dbml)));
 
   server.registerTool('diagram_dbml', {
-    description: 'Draw the schema as an ER diagram. Returns {valid, errors, tables, refs, svg}: a self-contained SVG (tables with columns, types, PK/UQ/NN flags, ref lines labelled with cardinality). Save it as .svg or show it to the user.',
-    inputSchema: { dbml: dbmlArg },
-  }, run(({ dbml }) => diagram(dbml)));
+    description: 'Draw the schema as an ER diagram. Returns {valid, errors, tables, refs, groups, notes, svg}: a self-contained SVG (tables with columns, types, PK/UQ/NN flags, ref lines labelled with cardinality, TableGroups as colored frames, sticky notes, header colors; each column has a hover title with its note, default and enum values). Save it as .svg or show it to the user.',
+    inputSchema: {
+      dbml: dbmlArg,
+      columns: z.enum(['all', 'keys', 'auto']).default('all').describe('all columns, keys only (PK, FK, unique), or auto (keys for tables wider than 12 columns)'),
+    },
+  }, run(({ dbml, columns }) => diagram(dbml, { columns })));
 
   server.registerTool('summarize_dbml', {
     description: 'Counts (tables, columns, refs, indexes, enums), a per-table outline (primary key, refs in/out) and a short text overview.',
@@ -104,12 +107,12 @@ export function buildMcpServer({ token = null } = {}) {
   }, run(({ dbml, dialect }) => toSql(dbml, dialect)));
 
   server.registerTool('export_schema', {
-    description: 'Export a schema to any target: SQL DDL (postgres, mysql, mssql, oracle), a document database (mongodb: collections with $jsonSchema validators, indexes and Atlas Vector Search), or a vector database (pgvector DDL + HNSW index, qdrant collection + payload indexes, pinecone index config). Collections and vector indexes are DBML-X: plain DBML with Metadata Table t { kind: \'collection\' | \'vector\' } (see dbml_syntax). Returns {ok, target, kind, filename, content}.',
+    description: 'Export a schema to any target: SQL DDL (postgres, mysql, mssql, oracle), a document database (mongodb: collections with $jsonSchema validators, indexes and Atlas Vector Search), or a vector database (pgvector DDL + HNSW index, qdrant collection + payload indexes, pinecone index config). Collections and vector indexes are DBML-X: plain DBML with Metadata Table t { kind: \'collection\' | \'vector\' } (see dbml_syntax). Docs targets: markdown (one LLM-ready document: overview, Mermaid ER graph, every join as SQL, per-table columns, indexes, enums and notes), mermaid (erDiagram source), graph (nodes + edges with join conditions as JSON). Returns {ok, target, kind, filename, content}.',
     inputSchema: { dbml: dbmlArg, target: z.enum(EXPORT_TARGET_NAMES).default('postgres') },
   }, run(({ dbml, target }) => exportSchema(dbml, target)));
 
   server.registerTool('sql_to_dbml', {
-    description: `Convert SQL DDL (CREATE TABLE ...) to DBML. Dialects: ${SQL_IMPORT_DIALECTS.join(', ')} (schemarb = Rails schema.rb).`,
+    description: `Convert SQL DDL (CREATE TABLE ...) to DBML. Dialects: ${SQL_IMPORT_DIALECTS.join(', ')} (schemarb = Rails schema.rb, prisma = a schema.prisma file: models, relations, enums, @@map/@map, native types).`,
     inputSchema: { sql: z.string().describe('SQL DDL'), dialect: z.enum(SQL_IMPORT_DIALECTS).default('postgres') },
   }, run(({ sql, dialect }) => fromSql(sql, dialect)));
 
