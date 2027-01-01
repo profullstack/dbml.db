@@ -23,8 +23,8 @@
     "@profullstack/coinpay-onboard": "0.5.1",
     "@profullstack/footer": "0.7.2",
     "@profullstack/stack": "0.6.2",
-    "@profullstack/throttle": "0.5.2",
-    "@profullstack/x402-gateway": "0.20.0",
+    "@profullstack/throttle": "^0.5.3",
+    "@profullstack/x402-gateway": "^0.25.0",
     "hono": "^4.13.23",
     "zod": "^4.6.7"
   }
